@@ -196,18 +196,25 @@ try {
     '--pretty',
     'false',
   ]);
-  // @serverless/typescript 4.30.0 has one known declaration error with
-  // skipLibCheck off. Keep the exception exact so every new consumer, smoz,
+  // @serverless/typescript 4.50.0 has two known declaration errors with
+  // skipLibCheck off. Keep the exceptions exact so every new consumer, smoz,
   // get-dotenv, or third-party diagnostic still fails this verification.
   const errors = `${tsc.stdout}${tsc.stderr}`
     .split(/\r?\n/)
     .filter((line) => /error TS\d+/.test(line));
+  const knownServerlessErrors = [
+    ['3069,7', `Property 'profile'`],
+    ['4131,7', `Property '"Fn::Transform"'`],
+  ] as const;
   const knownServerlessError = (line: string): boolean =>
-    line
-      .replace(/\\/g, '/')
-      .includes(
-        'node_modules/@serverless/typescript/index.d.ts(1485,7): error TS2411:',
-      ) && line.includes(`Property '"Fn::Transform"'`);
+    knownServerlessErrors.some(
+      ([position, property]) =>
+        line
+          .replace(/\\/g, '/')
+          .includes(
+            `node_modules/@serverless/typescript/index.d.ts(${position}): error TS2411:`,
+          ) && line.includes(property),
+    );
   const unexpected = errors.filter((line) => !knownServerlessError(line));
   if (unexpected.length || (tsc.status !== 0 && !errors.length))
     fail(
@@ -215,7 +222,7 @@ try {
     );
   if (errors.length)
     console.log(
-      `verify:package: recognized @serverless/typescript 4.30.0's exact TS2411 declaration defect:\n  ${errors.join('\n  ')}`,
+      `verify:package: recognized @serverless/typescript 4.50.0's exact TS2411 declaration defects:\n  ${errors.join('\n  ')}`,
     );
 
   // 6. zod is imported, not bundled.
