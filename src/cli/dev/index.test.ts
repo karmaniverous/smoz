@@ -7,7 +7,7 @@
 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { calls, step, hold, backend, watcher } = vi.hoisted(() => {
+const { calls, step, hold, tasks, backend, watcher } = vi.hoisted(() => {
   const calls: string[] = [];
   /** An async function that records `name`. */
   const step = (name: string) => () => {
@@ -16,6 +16,11 @@ const { calls, step, hold, backend, watcher } = vi.hoisted(() => {
   };
   /** Makes a restart take as long as this promise. */
   const hold: { restart?: Promise<void> | undefined } = {};
+  /** What the tasks answer. */
+  const tasks = {
+    wrote: ['x'],
+    openapi: () => Promise.resolve(true),
+  };
   const backend = (kind: string) => () => {
     calls.push(`launch ${kind}`);
     return Promise.resolve({
@@ -29,7 +34,7 @@ const { calls, step, hold, backend, watcher } = vi.hoisted(() => {
     });
   };
   const watcher = { change: (): void => undefined };
-  return { calls, step, hold, backend, watcher };
+  return { calls, step, hold, tasks, backend, watcher };
 });
 
 vi.mock('./watch', () => ({
@@ -45,13 +50,13 @@ vi.mock('./env', () => ({
 vi.mock('../register', () => ({
   runRegister: () => {
     calls.push('register');
-    return Promise.resolve({ wrote: ['x'] });
+    return Promise.resolve({ wrote: tasks.wrote });
   },
 }));
 vi.mock('../openapi', () => ({
   runOpenapi: () => {
     calls.push('openapi');
-    return Promise.reject(new Error('openapi failed'));
+    return tasks.openapi();
   },
 }));
 vi.mock('./inline', () => ({ launchInline: backend('inline') }));
@@ -66,6 +71,8 @@ describe('runDev AWS session', () => {
     calls.length = 0;
     handlers.clear();
     hold.restart = undefined;
+    tasks.wrote = ['x'];
+    tasks.openapi = () => Promise.resolve(true);
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.spyOn(process, 'on').mockImplementation((event, listener) => {
       handlers.set(event, listener as () => void);
@@ -167,7 +174,39 @@ describe('runDev AWS session', () => {
     expect(calls).toEqual(['unwatch', 'close inline', 'close inline']);
   });
 
+  it('a burst of changes runs the tasks once', async () => {
+    const { done } = await start('inline');
+    calls.length = 0;
+    watcher.change();
+    watcher.change();
+    // Longer than two 250 ms debounces.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(calls).toEqual(['register', 'refresh', 'restart inline']);
+    stop();
+    await done;
+  });
+
+  it.each([
+    ['inline', true, ['refresh', 'restart inline']],
+    ['inline', false, []],
+    ['offline', true, []],
+  ] as const)(
+    '%s, no register change, openapi changed %s: then %j',
+    async (kind, changed, then) => {
+      tasks.wrote = [];
+      tasks.openapi = () => Promise.resolve(changed);
+      const { done } = await start(kind, step('refresh'), true);
+      calls.length = 0;
+      watcher.change();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(calls).toEqual(['register', 'openapi', ...then]);
+      stop();
+      await done;
+    },
+  );
+
   it('restarts for a register change when openapi fails', async () => {
+    tasks.openapi = () => Promise.reject(new Error('openapi failed'));
     const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
     const { done } = await start('offline', step('refresh'), true);
     calls.length = 0;

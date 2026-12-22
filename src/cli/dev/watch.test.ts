@@ -77,6 +77,14 @@ describe('watchFunctions', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('logs a watch error and goes on', async () => {
+    const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    await start();
+    watcher?.emit('error', new Error('no more watches'));
+    expect(error).toHaveBeenCalledWith('[dev] watch error:', 'no more watches');
+    error.mockRestore();
+  });
+
   it('works when app/functions is created later', async () => {
     mkdirSync(path.join(root, 'app'));
     await start();

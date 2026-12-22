@@ -147,7 +147,6 @@ export const runDev = async (
   await new Promise<void>((resolve) => {
     const stop = async () => {
       stopped = true;
-      clearTimeout(timer);
       try {
         await watcher.close();
         await offline?.close();
