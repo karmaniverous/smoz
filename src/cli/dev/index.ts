@@ -1,13 +1,10 @@
-import path from 'node:path';
-
-import chokidar from 'chokidar';
-
 import { launchOffline, type OfflineRunner } from '../local/offline';
 import { runOpenapi } from '../openapi';
 import { runRegister } from '../register';
 import type { DevAwsSession } from './aws';
 import { resolveStage, seedEnvForStage } from './env';
 import { launchInline } from './inline';
+import { watchFunctions } from './watch';
 export { resolveTsxCommand } from './inline';
 
 export type LocalMode = false | 'inline' | 'offline';
@@ -55,43 +52,29 @@ export const runDev = async (
   // environment as later runs.
   if (mode) await opts.aws?.establish();
 
-  // Single debounced queue
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let running = false;
-  let pending = false;
-  // Small executor we can use for both pre-flight and queued runs
-  const executeOnce = async (): Promise<{
+  /** Run the enabled tasks. A failure is logged, and dev goes on. */
+  const runTasks = async (): Promise<{
     wrote: boolean;
     openapiChanged: boolean;
   }> => {
-    if (running) return { wrote: false, openapiChanged: false };
-    running = true;
-    pending = false;
+    // Kept when a later task fails: the next run sees no register change.
+    let wrote = false;
+    let openapiChanged = false;
     try {
-      let wrote = false;
       if (opts.register) {
         const res = await runRegister(root);
         wrote = res.wrote.length > 0;
         console.log(
-          res.wrote.length
-            ? `Updated:\n - ${res.wrote.join('\n - ')}`
-            : 'No changes.',
+          wrote ? `Updated:\n - ${res.wrote.join('\n - ')}` : 'No changes.',
         );
       }
-      let openapiChanged = false;
       if (opts.openapi) {
         openapiChanged = await runOpenapi(root, { verbose });
       }
-      return { wrote, openapiChanged };
     } catch (e) {
       console.error('[dev] task error:', (e as Error).message);
-      return { wrote: false, openapiChanged: false };
-    } finally {
-      running = false;
-      // If a burst arrived while we were running, schedule again
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      if (pending) schedule();
     }
+    return { wrote, openapiChanged };
   };
   // Local child (if any)
   let offline: OfflineRunner | undefined;
@@ -111,8 +94,8 @@ export const runDev = async (
   };
 
   const runScheduled = async () => {
-    pending = false;
-    const { wrote, openapiChanged } = await executeOnce();
+    if (stopped) return;
+    const { wrote, openapiChanged } = await runTasks();
     // Local backend refresh
     if (mode === 'offline') {
       // Restart only when route-surface can change (register wrote)
@@ -136,14 +119,15 @@ export const runDev = async (
   // One run at a time: AWS session refreshes must not overlap, and tasks must
   // not read the environment during one.
   let queue = Promise.resolve();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = () => {
-    if (timer) clearTimeout(timer);
+    clearTimeout(timer);
     timer = setTimeout(() => {
       queue = queue.then(runScheduled);
     }, 250);
   };
   // Pre-flight: run tasks before launching the local backend to avoid an immediate restart
-  await executeOnce();
+  await runTasks();
 
   // Local serving
   if (mode === 'offline') {
@@ -153,27 +137,17 @@ export const runDev = async (
     inlineChild = await launchInline(root, { stage, port, verbose });
   }
 
-  // Watch sources
-  const globs = [
-    path.join(root, 'app', 'functions', '**', 'lambda.ts'),
-    path.join(root, 'app', 'functions', '**', 'openapi.ts'),
-    path.join(root, 'app', 'functions', '**', 'serverless.ts'),
-  ];
   if (verbose)
     console.log(
-      '[dev] watching:',
-      globs.map((g) => path.posix.normalize(g)).join(', '),
+      '[dev] watching: lambda.ts, openapi.ts and serverless.ts under app/functions',
     );
-  const watcher = chokidar.watch(globs, {
-    ignoreInitial: true,
-    awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 50 },
-  });
-  watcher.on('add', schedule).on('change', schedule).on('unlink', schedule);
+  const watcher = watchFunctions(root, schedule);
 
   // Keep process alive until SIGINT
   await new Promise<void>((resolve) => {
     const stop = async () => {
       stopped = true;
+      clearTimeout(timer);
       try {
         await watcher.close();
         await offline?.close();

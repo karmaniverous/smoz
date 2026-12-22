@@ -2,9 +2,9 @@
 - #53: `smoz dev` establishes the AWS session after env seeding and before
   the backend starts, only when it starts one, and refreshes it before each
   backend restart. Runs don't overlap, and no backend starts after a stop.
+- #55: a change re-runs the tasks and restarts the backend, also when the
+  openapi task fails. Nothing runs after a stop.
 */
-import { EventEmitter } from 'node:events';
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { calls, step, hold, backend, watcher } = vi.hoisted(() => {
@@ -28,16 +28,14 @@ const { calls, step, hold, backend, watcher } = vi.hoisted(() => {
       close: step(`close ${kind}`),
     });
   };
-  const watcher: { current?: EventEmitter } = {};
+  const watcher = { change: (): void => undefined };
   return { calls, step, hold, backend, watcher };
 });
 
-vi.mock('chokidar', () => ({
-  default: {
-    watch: () =>
-      (watcher.current = Object.assign(new EventEmitter(), {
-        close: step('unwatch'),
-      })),
+vi.mock('./watch', () => ({
+  watchFunctions: (_root: string, onChange: () => void) => {
+    watcher.change = onChange;
+    return { close: step('unwatch') };
   },
 }));
 vi.mock('./env', () => ({
@@ -48,6 +46,12 @@ vi.mock('../register', () => ({
   runRegister: () => {
     calls.push('register');
     return Promise.resolve({ wrote: ['x'] });
+  },
+}));
+vi.mock('../openapi', () => ({
+  runOpenapi: () => {
+    calls.push('openapi');
+    return Promise.reject(new Error('openapi failed'));
   },
 }));
 vi.mock('./inline', () => ({ launchInline: backend('inline') }));
@@ -73,10 +77,14 @@ describe('runDev AWS session', () => {
   });
 
   /** Start dev and wait until it handles signals (its last start-up step). */
-  const start = async (local: LocalMode, refresh = step('refresh')) => {
+  const start = async (
+    local: LocalMode,
+    refresh = step('refresh'),
+    openapi = false,
+  ) => {
     const done = runDev('/app', {
       register: true,
-      openapi: false,
+      openapi,
       local,
       aws: { establish: step('establish'), refresh },
     });
@@ -98,7 +106,7 @@ describe('runDev AWS session', () => {
       ]);
 
       calls.length = 0;
-      watcher.current?.emit('change');
+      watcher.change();
       await vi.waitFor(() => {
         expect(calls).toEqual(['register', 'refresh', `restart ${kind}`]);
       });
@@ -124,11 +132,11 @@ describe('runDev AWS session', () => {
     });
     const { done } = await start('inline', refresh);
     calls.length = 0;
-    watcher.current?.emit('change');
+    watcher.change();
     await vi.waitFor(() => {
       expect(refresh).toHaveBeenCalledTimes(1);
     });
-    watcher.current?.emit('change');
+    watcher.change();
     // Longer than the 250 ms debounce.
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(calls).toEqual(['register', 'refresh']);
@@ -145,12 +153,36 @@ describe('runDev AWS session', () => {
       'refresh',
     ]);
 
-    // Stopped during the second refresh: no restart after it.
+    // Stopped during the second refresh, with another run queued: neither
+    // that restart nor the queued run happens.
+    watcher.change();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    // Nor one still waiting for the debounce.
+    watcher.change();
+    calls.length = 0;
     stop();
     await done;
     finish();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(calls.filter((c) => c === 'restart inline')).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(calls).toEqual(['unwatch', 'close inline', 'close inline']);
+  });
+
+  it('restarts for a register change when openapi fails', async () => {
+    const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    const { done } = await start('offline', step('refresh'), true);
+    calls.length = 0;
+    watcher.change();
+    await vi.waitFor(() => {
+      expect(calls).toEqual([
+        'register',
+        'openapi',
+        'refresh',
+        'restart offline',
+      ]);
+    });
+    expect(error).toHaveBeenCalledWith('[dev] task error:', 'openapi failed');
+    stop();
+    await done;
   });
 
   it('a stop during a restart closes the child it starts', async () => {
@@ -160,7 +192,7 @@ describe('runDev AWS session', () => {
     });
     const { done } = await start('offline');
     calls.length = 0;
-    watcher.current?.emit('change');
+    watcher.change();
     await vi.waitFor(() => {
       expect(calls).toContain('restart offline');
     });

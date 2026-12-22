@@ -129,20 +129,6 @@ export const setupSmozCommands = (
       }) => {
         const root = repoRoot();
 
-        // register/openapi defaults (on); explicit negations take precedence.
-        const register =
-          opts.register === true
-            ? true
-            : (opts as unknown as { noRegister?: boolean }).noRegister
-              ? false
-              : true;
-        const openapi =
-          opts.openapi === true
-            ? true
-            : (opts as unknown as { noOpenapi?: boolean }).noOpenapi
-              ? false
-              : true;
-
         // local mode parsing
         const raw = opts.local;
         let local: false | 'inline' | 'offline' = 'inline';
@@ -168,8 +154,9 @@ export const setupSmozCommands = (
               : 'never';
 
         await runDev(root, {
-          register,
-          openapi,
+          // On unless --no-register / --no-openapi set them to false.
+          register: opts.register !== false,
+          openapi: opts.openapi !== false,
           local,
           ...(typeof opts.stage === 'string' ? { stage: opts.stage } : {}),
           ...(config.stage === undefined ? {} : { configStage: config.stage }),
