@@ -29,12 +29,7 @@ export const runDev = async (
   const verbose = !!opts.verbose;
   const stage = resolveStage(opts.stage, opts.configStage, verbose);
   // Seed env with concrete values for the selected stage.
-  try {
-    await seedEnvForStage(root, stage, verbose);
-  } catch (e) {
-    if (verbose)
-      console.warn('[dev] env seeding warning:', (e as Error).message);
-  }
+  await seedEnvForStage(root, stage, verbose);
   const modeInitial: LocalMode = opts.local;
   const mode: LocalMode = modeInitial;
   const port = typeof opts.port === 'number' ? opts.port : 0;

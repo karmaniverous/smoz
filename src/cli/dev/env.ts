@@ -41,81 +41,62 @@ export const resolveStage = (
   return inferDefaultStage(verbose);
 };
 
+/** What seeding reads of the app: its declared env keys and stage params. */
+type SeedableApp = {
+  global: { envKeys: readonly string[] };
+  stage: { envKeys: readonly string[] };
+  stages: Partial<Record<string, { params: Record<string, unknown> }>>;
+};
+
+/**
+ * Seed `process.env` with the values the app's config has for its `envKeys`
+ * in the given stage, as the provider environment does when deployed. A
+ * variable that is already set stays. Without a loadable config it warns and
+ * seeds only `STAGE`.
+ */
 export const seedEnvForStage = async (
   root: string,
   stage: string,
   verbose: boolean,
 ): Promise<void> => {
-  // Best effort: import the app config to read declared env keys and concrete values.
-  // Preserve existing process.env values; only seed when unset.
+  const seed = (key: string, value: unknown) => {
+    if (key in process.env) return;
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+    ) {
+      process.env[key] = String(value);
+      if (verbose) console.log(`[dev] env: ${key}=${String(value)}`);
+    } else if (verbose) {
+      console.log(
+        `[dev] env: skip ${key} (no string, number or boolean value)`,
+      );
+    }
+  };
+
   try {
-    const appConfigUrl = pathToFileURL(
+    const { href } = pathToFileURL(
       path.resolve(root, 'app', 'config', 'app.config.ts'),
-    ).href;
-    // Dynamically import the TS module under tsx
-    const mod = (await import(appConfigUrl)) as Record<string, unknown>;
-    const app = mod.app as
-      | {
-          global?: { envKeys?: readonly string[] };
-          stage?: { envKeys?: readonly string[] };
-        }
-      | undefined;
-    const stages = mod.stages as
-      | {
-          default?: { params?: Record<string, unknown> };
-          [k: string]: unknown;
-        }
-      | undefined;
-    const globalKeys: readonly unknown[] = Array.isArray(app?.global?.envKeys)
-      ? app.global.envKeys
-      : [];
-    const stageKeys: readonly unknown[] = Array.isArray(app?.stage?.envKeys)
-      ? app.stage.envKeys
-      : [];
-    const globalParams =
-      (stages?.default as { params?: Record<string, unknown> }).params ?? {};
-    const stageParams =
-      (stages?.[stage] as { params?: Record<string, unknown> }).params ?? {};
-
-    const seedPair = (key: string, from: Record<string, unknown>) => {
-      if (key in process.env) return;
-      const val = from[key];
-      if (val === undefined) return;
-      if (typeof val === 'string') {
-        process.env[key] = val;
-        if (verbose) console.log(`[dev] env: ${key}=${val}`);
-        return;
-      }
-      if (typeof val === 'number' || typeof val === 'boolean') {
-        const v = String(val);
-        process.env[key] = v;
-        if (verbose) console.log(`[dev] env: ${key}=${v}`);
-        return;
-      }
-      // Non-primitive; skip to avoid [object Object] surprise.
-      if (verbose) console.log(`[dev] env: skip ${key} (non-primitive)`);
+    );
+    const { app } = (await import(href)) as { app: SeedableApp };
+    // Like `${param:KEY}`: the stage's value, else the global one.
+    const params = {
+      ...app.stages.default?.params,
+      ...app.stages[stage]?.params,
     };
-
-    for (const k of globalKeys) {
-      if (typeof k === 'string') {
-        seedPair(k, globalParams);
-      }
+    for (const key of [...app.global.envKeys, ...app.stage.envKeys]) {
+      seed(key, params[key]);
     }
-    for (const k of stageKeys) {
-      if (typeof k === 'string') {
-        seedPair(k, stageParams);
-      }
-    }
-    // Ensure STAGE itself is present as a last resort
-    if (!process.env.STAGE) {
-      process.env.STAGE = stage;
-      if (verbose) console.log(`[dev] env: STAGE=${stage}`);
-    }
-  } catch {
-    // Fallback: seed STAGE only
-    if (!process.env.STAGE) {
-      process.env.STAGE = stage;
-      if (verbose) console.log(`[dev] env: STAGE=${stage}`);
-    }
+  } catch (e) {
+    console.warn(
+      '[dev] env: could not read app/config/app.config.ts, so its values are not set:',
+      (e as Error).message,
+    );
+  }
+  // A last resort, also when it is set but empty.
+  if (!process.env.STAGE) {
+    process.env.STAGE = stage;
+    if (verbose) console.log(`[dev] env: STAGE=${stage}`);
   }
 };

@@ -171,7 +171,7 @@ Notes:
 - The loop watches `lambda.ts`, `openapi.ts` and `serverless.ts` under `app/functions`. Adding, changing or removing one re-runs the tasks. The inline backend then restarts if `register` wrote a file or `openapi.json` changed; the offline backend, only if `register` wrote. Other edits, such as to `handler.ts`, don't restart the inline backend: restart `dev` to load them.
 - The loop seeds basic env (e.g., `STAGE`) and prints “Updated” vs “No changes” per task run; bursts are debounced.
 - Env seeding:
-  - The dev loop imports `app/config/app.config.ts` and seeds `process.env` for keys declared in your app’s `global.envKeys` and `stage.envKeys`, using the concrete values from `stages.default.params` (global) and `stages[<stage>].params` (selected stage). Existing `process.env` entries are not overridden. This provides parity with provider-level env in production so handlers validate cleanly in dev.
+  - The dev loop imports `app/config/app.config.ts` and seeds `process.env` for keys declared in your app’s `global.envKeys` and `stage.envKeys`, using the values in `app.stages`: the selected stage's, else the global ones. Existing `process.env` entries are not overridden. If the config can't be loaded, `dev` prints a warning and sets only `STAGE`. This provides parity with provider-level env in production so handlers validate cleanly in dev.
 
 ### AWS session
 
