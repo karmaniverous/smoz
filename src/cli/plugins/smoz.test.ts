@@ -215,6 +215,17 @@ describe.skipIf(process.platform === 'win32')('smoz dev AWS session', () => {
     expect(runDev).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [[], true, true],
+    [['--no-register'], false, true],
+    [['-O'], true, false],
+    [['-R', '--no-openapi'], false, false],
+    [['-r', '-o'], true, true],
+  ])('%j: register %s, openapi %s (#55)', async (args, register, openapi) => {
+    await run(args);
+    expect(runDev.mock.calls[0]?.[1]).toMatchObject({ register, openapi });
+  });
+
   it.each([true, false])(
     'plugins.smoz.stage reaches dev (mounted: %s)',
     async (mounted) => {
