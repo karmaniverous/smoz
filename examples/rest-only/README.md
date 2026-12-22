@@ -12,7 +12,7 @@ Steps
 1. Create a fresh directory and initialize the template:
    ```bash
    mkdir smoz-rest-only && cd smoz-rest-only
-   npx -p @karmaniverous/get-dotenv@^8.0.0 -p @karmaniverous/smoz smoz init --yes
+   npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init --yes
    ```
    The app already serves `GET /hello` and `GET /openapi`.
 2. Add an endpoint with a path parameter:

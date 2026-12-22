@@ -13,7 +13,7 @@ import {
   cmdPlugin,
 } from '@karmaniverous/get-dotenv/plugins';
 
-import { smozPlugin } from '@/src/cli/plugins/smoz';
+import { setupSmozCommands } from '@/src/cli/plugins/smoz';
 
 /**
  * Build the smoz CLI runner. `importMetaUrl` makes smoz's own `package.json`
@@ -25,11 +25,7 @@ export const createSmozCli = () =>
     alias: 'smoz',
     importMetaUrl: import.meta.url,
     compose: (cli) => {
-      const setupResult = smozPlugin().setup(cli);
-
-      if (setupResult !== undefined) {
-        throw new Error('smozPlugin root setup must remain synchronous.');
-      }
+      setupSmozCommands(cli);
 
       return cli
         .use(awsPlugin())

@@ -12,6 +12,12 @@ import {
 import { packageDirectorySync } from 'package-directory';
 
 import { runAdd } from '@/src/cli/add';
+import { type AwsMode, createDevAwsSession } from '@/src/cli/dev/aws';
+import {
+  readProjectSmozConfig,
+  type SmozPluginConfig,
+  smozPluginConfigSchema,
+} from '@/src/cli/dev/config';
 import { runDev } from '@/src/cli/dev/index';
 import { runInit } from '@/src/cli/init';
 import { runOpenapi } from '@/src/cli/openapi';
@@ -19,7 +25,18 @@ import { runRegister } from '@/src/cli/register';
 
 const repoRoot = (): string => packageDirectorySync() ?? process.cwd();
 
-export const setupSmozCommands = (cli: GetDotenvCliPublic): void => {
+/**
+ * Add smoz's commands to `cli`.
+ *
+ * @param cli - the command to add them to: a plugin mount or a host's root
+ * @param readConfig - reads the `plugins.smoz` config when a command runs;
+ *   by default from the project's `getdotenv.config.json`, for a host that
+ *   doesn't mount the plugin
+ */
+export const setupSmozCommands = (
+  cli: GetDotenvCliPublic,
+  readConfig: () => SmozPluginConfig = () => readProjectSmozConfig(repoRoot()),
+): void => {
   // init
   cli
     .command('init')
@@ -92,6 +109,11 @@ export const setupSmozCommands = (cli: GetDotenvCliPublic): void => {
       '-l, --local [mode]',
       'local mode: inline | offline | false (default inline)',
     )
+    .option(
+      '--aws',
+      'require an AWS session (default: get one when the CLI has an aws plugin)',
+    )
+    .option('--no-aws', 'start without an AWS session')
     .option('-s, --stage <name>', 'stage name')
     .option('-p, --port <number>', 'port (0 = random free port)')
     .option('-V, --verbose', 'verbose output')
@@ -100,6 +122,7 @@ export const setupSmozCommands = (cli: GetDotenvCliPublic): void => {
         register?: boolean;
         openapi?: boolean;
         local?: boolean | string;
+        aws?: boolean;
         stage?: string;
         port?: string | number;
         verbose?: boolean;
@@ -134,13 +157,25 @@ export const setupSmozCommands = (cli: GetDotenvCliPublic): void => {
               ? opts.port
               : undefined;
 
+        const config = readConfig();
+        const verbose = !!opts.verbose;
+        // --aws / --no-aws beat the config.
+        const awsMode: AwsMode =
+          opts.aws === undefined
+            ? (config.aws ?? 'auto')
+            : opts.aws
+              ? 'always'
+              : 'never';
+
         await runDev(root, {
           register,
           openapi,
           local,
           ...(typeof opts.stage === 'string' ? { stage: opts.stage } : {}),
+          ...(config.stage === undefined ? {} : { configStage: config.stage }),
           ...(typeof port === 'number' ? { port } : {}),
-          verbose: !!opts.verbose,
+          verbose,
+          aws: createDevAwsSession(cli, awsMode, verbose),
         });
       },
     );
@@ -151,8 +186,13 @@ export const setupSmozCommands = (cli: GetDotenvCliPublic): void => {
  * under the `smoz` namespace of a host CLI (`vc smoz openapi --verbose`).
  * Exported from `@karmaniverous/smoz/cli`.
  */
-export const smozPlugin = (): PluginWithInstanceHelpers =>
-  definePlugin({
+export const smozPlugin = (): PluginWithInstanceHelpers => {
+  const plugin = definePlugin({
     ns: 'smoz',
-    setup: setupSmozCommands,
+    configSchema: smozPluginConfigSchema,
+    setup: (cli) => {
+      setupSmozCommands(cli, () => plugin.readConfig(cli));
+    },
   });
+  return plugin;
+};

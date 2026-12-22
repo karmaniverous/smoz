@@ -43,7 +43,7 @@ npm audit --omit=dev --audit-level=high
 
 ### get-dotenv 8 release
 
-With `@karmaniverous/get-dotenv@8.0.0` published, `package.json`, the template and documented commands use `^8.0.0`. The committed lockfile must resolve 8.0.0 from the npm registry, never from a `file:` path or tarball. CI and clean-install proofs run against the released package.
+With `@karmaniverous/get-dotenv@8.4.0` published (the first release with `ensureAwsSession`, which `smoz dev` needs), `package.json`, the template and documented commands use `^8.4.0`. The committed lockfile must resolve 8.4.0 or later from the npm registry, never from a `file:` path or tarball. CI and clean-install proofs run against the released package.
 
 ## Finishing step
 

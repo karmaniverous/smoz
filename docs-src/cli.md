@@ -9,7 +9,7 @@ sidebar_position: 5
 ## From zero in two commands
 
 ```bash
-npx -p @karmaniverous/get-dotenv@^8.0.0 -p @karmaniverous/smoz smoz init
+npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init
 npx smoz dev -p 3000
 ```
 
@@ -41,7 +41,7 @@ npx smoz -V
 npx smoz init --yes
 ```
 
-`npx smoz` runs the `smoz` bin installed in your project (with `@karmaniverous/get-dotenv` ^8.0.0, which the CLI needs). First‑time npx note: in an empty directory, run `npx -p @karmaniverous/get-dotenv@^8.0.0 -p @karmaniverous/smoz smoz init` instead — it uses the published packages and installs the template's dependencies (get-dotenv included), so subsequent `npx smoz …` commands run from your local bin.
+`npx smoz` runs the `smoz` bin installed in your project (with `@karmaniverous/get-dotenv` ^8.4.0, which the CLI needs). First‑time npx note: in an empty directory, run `npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init` instead — it uses the published packages and installs the template's dependencies (get-dotenv included), so subsequent `npx smoz …` commands run from your local bin.
 
 Scaffolds a new app:
 
@@ -155,7 +155,8 @@ Flags:
 - `-r, --register` / `-R, --no-register` (default: on)
 - `-o, --openapi` / `-O, --no-openapi` (default: on)
 - `-l, --local [mode]` — `inline` (default) or `offline`
-- `-s, --stage <name>` — stage name (default inferred)
+- `--aws` / `--no-aws` — require, or skip, the AWS session (default: get one when the CLI has an `aws` plugin; see [AWS session](#aws-session))
+- `-s, --stage <name>` — stage name (default: `plugins.smoz.stage` in the get-dotenv config, then `STAGE`, then `dev`)
 - `-p, --port <n>` — port (0=random)
 - `-V, --verbose` — verbose logging
 
@@ -170,3 +171,31 @@ Notes:
 - The loop seeds basic env (e.g., `STAGE`) and prints “Updated” vs “No changes” per task run; bursts are debounced.
 - Env seeding:
   - The dev loop imports `app/config/app.config.ts` and seeds `process.env` for keys declared in your app’s `global.envKeys` and `stage.envKeys`, using the concrete values from `stages.default.params` (global) and `stages[<stage>].params` (selected stage). Existing `process.env` entries are not overridden. This provides parity with provider-level env in production so handlers validate cleanly in dev.
+
+### AWS session
+
+`smoz dev` gets the AWS session of the CLI it runs in, so handlers that call AWS and `${aws:…}` variables under serverless-offline work without an `aws -c` wrapper. It asks get-dotenv's `aws` plugin, which the `smoz` bin includes, and which a CLI of your own can mount beside `smozPlugin()`. The plugin finds the profile and region as it does for `smoz aws`: from its `plugins.aws` config or your dotenv files, for example:
+
+```bash
+# .env.local
+AWS_LOCAL_PROFILE=my-profile
+```
+
+The session needs the AWS CLI v2 and is established once, when `dev` starts (not with `--local false`). Exported role and SSO keys expire: when AWS calls start to fail in a long run, restart `dev`. A backend restart that `dev` does itself also gets new keys.
+
+`dev` still starts without AWS. By default (`auto`), it only adds what is missing:
+
+- With `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` already set (CI, or inside `aws -c`), or `AWS_PROFILE` set (in your shell or dotenv files), it leaves those in charge and asks for nothing. `AWS_LOCAL_PROFILE` is different: AWS SDKs ignore it, so `dev` turns it into a session.
+- An `AWS_REGION` already set, also by [env seeding](#dev), stays. Otherwise the region comes from the `aws` plugin.
+- Without an `aws` plugin, a profile or credentials, it leaves the environment as it was. `--verbose` says so.
+- If an SSO login fails, it prints a warning and starts anyway. `aws sso login` only runs when `plugins.aws.loginOnDemand` is on, in an interactive terminal.
+
+Set the default for a project with `plugins.smoz.aws` in `getdotenv.config.json`; `--aws` and `--no-aws` beat it:
+
+```json
+{ "plugins": { "smoz": { "aws": "never" } } }
+```
+
+- `auto` — the default, as above.
+- `always` (`--aws`) — use the plugin's session and region, whatever is already set. `dev` fails if the CLI has no `aws` plugin or the login fails. Missing credentials only print a warning.
+- `never` (`--no-aws`) — no AWS session.

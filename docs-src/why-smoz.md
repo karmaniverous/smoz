@@ -93,7 +93,7 @@ export const handler = fn.handler(async () => ({ ok: true }));
 - Two commands from zero:
 
 ```bash
-npx -p @karmaniverous/get-dotenv@^8.0.0 -p @karmaniverous/smoz smoz init
+npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init
 npx smoz dev -p 3000
 ```
 

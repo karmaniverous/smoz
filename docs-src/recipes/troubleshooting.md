@@ -31,6 +31,10 @@ export const APP_ROOT_ABS = toPosixPath(
 );
 ```
 
+## `Could not load credentials from any providers` in `smoz dev`
+
+Run `npx smoz dev --verbose` and read the `[dev] aws:` line. Usually the profile isn't set (`AWS_LOCAL_PROFILE` in your dotenv files) or its SSO session expired (`aws sso login --profile <name>`). See [AWS session](../cli.md#aws-session).
+
 ## `cannot derive eventType` at cold start
 
 Symptoms:
