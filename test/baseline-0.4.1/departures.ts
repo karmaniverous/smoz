@@ -96,7 +96,7 @@ export const departures: Departure[] = [
     case: 'init',
     part: 'package.json:devDependencies',
     issueOrDecision: 'D36',
-    note: 'The app gets @karmaniverous/get-dotenv ^8.0.0 as a devDependency, so its smoz bin runs.',
+    note: 'The app gets @karmaniverous/get-dotenv ^8.4.0 as a devDependency, so its smoz bin runs.',
   },
   // The app's smoz dependency tracks the running smoz version, so it departs
   // from 0.4.1 with every release (v0.5.0 turned main's CI red; fixed in #39).

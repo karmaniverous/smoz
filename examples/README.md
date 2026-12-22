@@ -10,7 +10,7 @@ Every example starts the same way:
 
 ```bash
 mkdir smoz-example && cd smoz-example
-npx -p @karmaniverous/get-dotenv@^8.0.0 -p @karmaniverous/smoz smoz init --yes
+npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init --yes
 ```
 
 `smoz init` copies the `default` template (the only one) and installs its dependencies. The app already has two endpoints, `GET /hello` and `GET /openapi`.

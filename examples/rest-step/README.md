@@ -12,7 +12,7 @@ Steps
 1. Create a fresh directory and initialize the template:
    ```bash
    mkdir smoz-rest-step && cd smoz-rest-step
-   npx -p @karmaniverous/get-dotenv@^8.0.0 -p @karmaniverous/smoz smoz init --yes
+   npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init --yes
    ```
 2. Add a Step Functions task function:
    ```bash
