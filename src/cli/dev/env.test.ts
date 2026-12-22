@@ -20,12 +20,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seedEnvForStage } from './env';
 
-/** The template's own app config. */
+/** The template's own app config, with this repo's source as smoz. */
 const templateConfig = readFileSync(
   'templates/default/app/config/app.config.ts',
   'utf8',
+).replace(
+  "'@karmaniverous/smoz'",
+  JSON.stringify(pathToFileURL('src/index.ts').href),
 );
-const repo = process.cwd();
 const keys = [
   'PROFILE',
   'REGION',
@@ -42,35 +44,20 @@ describe('seedEnvForStage', () => {
 
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), 'smoz-env-'));
-    // An app with this repo's packages, where `@/src` and smoz are its source.
+    // An app with this repo's packages.
     symlinkSync(
       path.resolve('node_modules'),
       path.join(root, 'node_modules'),
       'junction',
     );
-    writeFileSync(
-      path.join(root, 'tsconfig.json'),
-      JSON.stringify({
-        compilerOptions: {
-          paths: {
-            '@/src': [path.resolve('src/index.ts')],
-            '@/src/*': [path.resolve('src/*')],
-            '@/app/*': [path.join(root, 'app/*')],
-            '@karmaniverous/smoz': [path.resolve('src/index.ts')],
-          },
-        },
-      }),
-    );
     writeFileSync(path.join(root, 'package.json'), '{ "type": "module" }');
-    // tsx looks for the tsconfig from here, as when `smoz` runs in the app.
-    process.chdir(root);
     for (const key of keys) vi.stubEnv(key, undefined);
     warn.mockReset();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
-    process.chdir(repo);
-    rmSync(root, { recursive: true, force: true });
+    // Retried: on Windows a child that has just ended can still lock it.
+    rmSync(root, { recursive: true, force: true, maxRetries: 10 });
   });
 
   const seeded = () =>
@@ -126,6 +113,12 @@ describe('seedEnvForStage', () => {
   });
 
   it('loads what plain Node cannot: path aliases, enums, no extensions', async () => {
+    writeFileSync(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { paths: { '@/app/*': ['./app/*'] } },
+      }),
+    );
     writeConfig(`export enum Region { Main = 'eu-west-1' }`, 'region.ts');
     writeConfig(`export const profile = 'dev';`, 'profile.ts');
     writeConfig(`
@@ -137,7 +130,7 @@ describe('seedEnvForStage', () => {
         stages: { default: { params: { REGION: Region.Main, PROFILE: profile } } },
       };`);
     // In a real Node process: in this one, Vite loads such a config by itself.
-    const url = pathToFileURL(path.join(repo, 'src/cli/dev/env.ts')).href;
+    const url = pathToFileURL('src/cli/dev/env.ts').href;
     const out = execFileSync(
       process.execPath,
       [
