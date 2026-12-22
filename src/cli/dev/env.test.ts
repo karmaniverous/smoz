@@ -3,11 +3,13 @@
   that its handlers validate: the stage's value, else the global one. What is
   already set stays, and a config that can't be loaded is reported.
 */
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,19 +20,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seedEnvForStage } from './env';
 
-/**
- * The template's own app config. Its imports are spelled out, since the copy
- * has no node_modules: smoz is this repo's source.
- */
+/** The template's own app config. */
 const templateConfig = readFileSync(
   'templates/default/app/config/app.config.ts',
   'utf8',
-)
-  .replace(
-    "'@karmaniverous/smoz'",
-    JSON.stringify(pathToFileURL('src/index.ts').href),
-  )
-  .replace("'zod'", JSON.stringify(import.meta.resolve('zod')));
+);
+const repo = process.cwd();
 const keys = [
   'PROFILE',
   'REGION',
@@ -47,11 +42,34 @@ describe('seedEnvForStage', () => {
 
   beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), 'smoz-env-'));
+    // An app with this repo's packages, where `@/src` and smoz are its source.
+    symlinkSync(
+      path.resolve('node_modules'),
+      path.join(root, 'node_modules'),
+      'junction',
+    );
+    writeFileSync(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          paths: {
+            '@/src': [path.resolve('src/index.ts')],
+            '@/src/*': [path.resolve('src/*')],
+            '@/app/*': [path.join(root, 'app/*')],
+            '@karmaniverous/smoz': [path.resolve('src/index.ts')],
+          },
+        },
+      }),
+    );
+    writeFileSync(path.join(root, 'package.json'), '{ "type": "module" }');
+    // tsx looks for the tsconfig from here, as when `smoz` runs in the app.
+    process.chdir(root);
     for (const key of keys) vi.stubEnv(key, undefined);
     warn.mockReset();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
+    process.chdir(repo);
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -59,9 +77,9 @@ describe('seedEnvForStage', () => {
     Object.fromEntries(
       keys.filter((k) => k in process.env).map((k) => [k, process.env[k]]),
     );
-  const writeConfig = (code: string) => {
+  const writeConfig = (code: string, file = 'app.config.ts') => {
     mkdirSync(path.join(root, 'app', 'config'), { recursive: true });
-    writeFileSync(path.join(root, 'app', 'config', 'app.config.ts'), code);
+    writeFileSync(path.join(root, 'app', 'config', file), code);
   };
 
   it("seeds the values of the template's own config", async () => {
@@ -105,6 +123,34 @@ describe('seedEnvForStage', () => {
       PORT: '80',
       STAGE: 'production',
     });
+  });
+
+  it('loads what plain Node cannot: path aliases, enums, no extensions', async () => {
+    writeConfig(`export enum Region { Main = 'eu-west-1' }`, 'region.ts');
+    writeConfig(`export const profile = 'dev';`, 'profile.ts');
+    writeConfig(`
+      import { Region } from '@/app/config/region';
+      import { profile } from './profile';
+      export const app = {
+        global: { envKeys: ['REGION', 'PROFILE'] },
+        stage: { envKeys: [] },
+        stages: { default: { params: { REGION: Region.Main, PROFILE: profile } } },
+      };`);
+    // In a real Node process: in this one, Vite loads such a config by itself.
+    const url = pathToFileURL(path.join(repo, 'src/cli/dev/env.ts')).href;
+    const out = execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const { seedEnvForStage } = await import(${JSON.stringify(url)});
+        await seedEnvForStage(process.cwd(), 'dev', false);
+        const { REGION, PROFILE } = process.env;
+        console.log(JSON.stringify({ REGION, PROFILE }));`,
+      ],
+      { cwd: root, encoding: 'utf8' },
+    );
+    expect(JSON.parse(out)).toEqual({ REGION: 'eu-west-1', PROFILE: 'dev' });
   });
 
   it("warns when the config can't be loaded, and seeds STAGE", async () => {

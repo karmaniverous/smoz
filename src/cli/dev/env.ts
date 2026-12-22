@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -49,6 +50,27 @@ type SeedableApp = {
 };
 
 /**
+ * Load the app's config with the project's own tsx, as the inline backend and
+ * the openapi task do. Plain Node can't load every config: it has no tsconfig
+ * paths, extensionless imports or enums.
+ */
+const loadApp = async (root: string): Promise<SeedableApp> => {
+  const projectFile = path.resolve(root, 'package.json');
+  const tsx = createRequire(projectFile).resolve('tsx/esm/api');
+  const { tsImport } = (await import(pathToFileURL(tsx).href)) as {
+    tsImport: (
+      specifier: string,
+      parentURL: string,
+    ) => Promise<{ app: SeedableApp }>;
+  };
+  const { app } = await tsImport(
+    './app/config/app.config.ts',
+    pathToFileURL(projectFile).href,
+  );
+  return app;
+};
+
+/**
  * Seed `process.env` with the values the app's config has for its `envKeys`
  * in the given stage, as the provider environment does when deployed. A
  * variable that is already set stays. Without a loadable config it warns and
@@ -76,10 +98,7 @@ export const seedEnvForStage = async (
   };
 
   try {
-    const { href } = pathToFileURL(
-      path.resolve(root, 'app', 'config', 'app.config.ts'),
-    );
-    const { app } = (await import(href)) as { app: SeedableApp };
+    const app = await loadApp(root);
     // Like `${param:KEY}`: the stage's value, else the global one.
     const params = {
       ...app.stages.default?.params,
