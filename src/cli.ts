@@ -17,6 +17,11 @@
  * // vc smoz openapi --verbose
  * ```
  *
+ * With get-dotenv's `awsPlugin()` mounted in the same host, `smoz dev` gives
+ * its local backend that plugin's AWS session. `plugins.smoz` in the
+ * get-dotenv config takes `stage` (the default stage of `dev`) and `aws`
+ * (`auto`, `always` or `never`).
+ *
  * @packageDocumentation
  */
 

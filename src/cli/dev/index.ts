@@ -5,6 +5,7 @@ import chokidar from 'chokidar';
 import { launchOffline, type OfflineRunner } from '../local/offline';
 import { runOpenapi } from '../openapi';
 import { runRegister } from '../register';
+import type { DevAwsSession } from './aws';
 import { resolveStage, seedEnvForStage } from './env';
 import { launchInline } from './inline';
 export { resolveTsxCommand } from './inline';
@@ -18,16 +19,16 @@ export const runDev = async (
     openapi: boolean;
     local: LocalMode;
     stage?: string;
+    /** `plugins.smoz.stage`: used when `stage` is unset. */
+    configStage?: string;
     port?: number;
     verbose?: boolean;
+    /** AWS session for the local backend (none when omitted). */
+    aws?: DevAwsSession;
   },
 ): Promise<void> => {
   const verbose = !!opts.verbose;
-  const stage = await resolveStage(
-    root,
-    typeof opts.stage === 'string' ? opts.stage : undefined,
-    verbose,
-  );
+  const stage = resolveStage(opts.stage, opts.configStage, verbose);
   // Seed env with concrete values for the selected stage.
   try {
     await seedEnvForStage(root, stage, verbose);
@@ -48,6 +49,11 @@ export const runDev = async (
         `port=${String(port)}`,
     );
   }
+
+  // Only the local backend needs AWS. After env seeding, so that the session's
+  // AWS_* entries win; before the pre-flight tasks, so that they see the same
+  // environment as later runs.
+  if (mode) await opts.aws?.establish();
 
   // Single debounced queue
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,33 +97,45 @@ export const runDev = async (
   let offline: OfflineRunner | undefined;
   let inlineChild: Awaited<ReturnType<typeof launchInline>> | undefined;
 
+  // Resolve the AWS session again first: a long dev run outlives its keys.
+  let stopped = false;
+  const restartBackend = async (restart: () => Promise<void>) => {
+    await opts.aws?.refresh();
+    // The refresh can take a while (a login): don't start a child after stop.
+
+    if (!stopped) await restart();
+  };
+
+  const runScheduled = async () => {
+    pending = false;
+    const { wrote, openapiChanged } = await executeOnce();
+    // Local backend refresh
+    if (mode === 'offline') {
+      // Restart only when route-surface can change (register wrote)
+      if (wrote && offline) {
+        if (verbose)
+          console.log(
+            '[dev] restarting serverless-offline (register changed)...',
+          );
+        await restartBackend(offline.restart);
+      }
+    } else if (mode === 'inline') {
+      // Restart inline only if something material changed
+      if (wrote || openapiChanged) {
+        if (verbose) console.log('[dev] restarting inline server...');
+        // inlineChild is created when mode === 'inline'; guard for safety
+        if (inlineChild) await restartBackend(inlineChild.restart);
+      }
+    }
+  };
+
+  // One run at a time: AWS session refreshes must not overlap, and tasks must
+  // not read the environment during one.
+  let queue = Promise.resolve();
   const schedule = () => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
-      void (async () => {
-        pending = false;
-        const { wrote, openapiChanged } = await executeOnce();
-        // Local backend refresh
-        if (mode === 'offline') {
-          // Restart only when route-surface can change (register wrote)
-          if (wrote && offline) {
-            if (verbose)
-              console.log(
-                '[dev] restarting serverless-offline (register changed)...',
-              );
-            await offline.restart();
-          }
-        } else if (mode === 'inline') {
-          // Restart inline only if something material changed
-          if (wrote || openapiChanged) {
-            if (verbose) console.log('[dev] restarting inline server...');
-            // inlineChild is created when mode === 'inline'; guard for safety
-            if (inlineChild) {
-              await inlineChild.restart();
-            }
-          }
-        }
-      })();
+      queue = queue.then(runScheduled);
     }, 250);
   };
   // Pre-flight: run tasks before launching the local backend to avoid an immediate restart
@@ -151,6 +169,7 @@ export const runDev = async (
   // Keep process alive until SIGINT
   await new Promise<void>((resolve) => {
     const stop = async () => {
+      stopped = true;
       try {
         await watcher.close();
         await offline?.close();

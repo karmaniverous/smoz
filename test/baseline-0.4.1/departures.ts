@@ -126,4 +126,11 @@ export const departures: Departure[] = [
     issueOrDecision: 'D39',
     note: 'Template dependency updates: eslint, prettier, typescript-eslint, and serverless-domain-manager 11 (a major approved at the lock).',
   },
+  // #53: smoz dev establishes the AWS session.
+  {
+    case: 'help-dev',
+    part: 'section:Options',
+    issueOrDecision: '#53',
+    note: 'dev gets --aws and --no-aws.',
+  },
 ];

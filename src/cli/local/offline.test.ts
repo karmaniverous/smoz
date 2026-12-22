@@ -19,7 +19,7 @@ const spawn = vi.hoisted(() =>
     (
       cmd: string,
       args: string[],
-      opts: { cwd: string; shell: boolean },
+      opts: { cwd: string; shell: boolean; env: NodeJS.ProcessEnv },
     ) => EventEmitter
   >(),
 );
@@ -100,6 +100,23 @@ describe('cli/local/offline.launchOffline', () => {
       );
     },
   );
+
+  it('gives each child the environment of its own launch (#53)', async () => {
+    installServerless();
+    try {
+      vi.stubEnv('AWS_ACCESS_KEY_ID', 'first');
+      const runner = await launchOffline(service, opts);
+      vi.stubEnv('AWS_ACCESS_KEY_ID', 'second');
+      await runner.restart();
+      await runner.close();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(spawn.mock.calls.map(([, , o]) => o.env.AWS_ACCESS_KEY_ID)).toEqual([
+      'first',
+      'second',
+    ]);
+  });
 
   it.skipIf(!noAmbientServerless)(
     'looks serverless up again on restart',

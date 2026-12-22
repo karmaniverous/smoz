@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -62,5 +63,32 @@ describe('dev.inline: resolveTsxCommand', async () => {
     expect(() => resolveTsxCommand(noTsxRoot, entry)).toThrow(
       /Inline requires tsx/i,
     );
+  });
+});
+
+describe('dev.inline: launchInline', () => {
+  it('gives each child the environment of its own launch (#53)', async () => {
+    const { launchInline } = await import('@/src/cli/dev/inline');
+    const { spawn } = await import('node:child_process');
+    const spawnMock = spawn as unknown as ReturnType<typeof vi.fn>;
+    spawnMock.mockImplementation(() =>
+      Object.assign(new EventEmitter(), { exitCode: 0 }),
+    );
+    try {
+      vi.stubEnv('AWS_ACCESS_KEY_ID', 'first');
+      const child = await launchInline(process.cwd(), {
+        stage: 'dev',
+        port: 0,
+        verbose: false,
+      });
+      vi.stubEnv('AWS_ACCESS_KEY_ID', 'second');
+      await child.restart();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const envs = spawnMock.mock.calls.map(
+      (c) => (c[2] as { env: NodeJS.ProcessEnv }).env.AWS_ACCESS_KEY_ID,
+    );
+    expect(envs).toEqual(['first', 'second']);
   });
 });
