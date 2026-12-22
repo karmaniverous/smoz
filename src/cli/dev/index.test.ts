@@ -154,21 +154,25 @@ describe('runDev AWS session', () => {
   });
 
   it('a stop during a restart closes the child it starts', async () => {
-    const { done } = await start('offline', () => {
-      calls.push('refresh');
-      // The restart starts right after this.
-      setTimeout(stop, 0);
-      return Promise.resolve();
+    let finish: () => void = () => undefined;
+    hold.restart = new Promise((resolve) => {
+      finish = resolve;
     });
-    hold.restart = new Promise((resolve) => setTimeout(resolve, 20));
+    const { done } = await start('offline');
+    calls.length = 0;
     watcher.current?.emit('change');
-    await done;
     await vi.waitFor(() => {
-      expect(calls.at(-1)).toBe('close offline');
-      expect(calls.indexOf('restarted offline')).toBeGreaterThan(0);
+      expect(calls).toContain('restart offline');
     });
-    expect(calls.lastIndexOf('close offline')).toBeGreaterThan(
-      calls.indexOf('restarted offline'),
-    );
+    stop();
+    await done;
+    finish();
+    await vi.waitFor(() => {
+      expect(calls.slice(-3)).toEqual([
+        'close offline',
+        'restarted offline',
+        'close offline',
+      ]);
+    });
   });
 });

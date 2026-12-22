@@ -104,7 +104,7 @@ export const createDevAwsSession = (
     } catch (e) {
       // A failed refresh leaves the plugin's last session in process.env,
       // which `auto` may have turned down.
-      if (mode === 'auto') restore();
+      restore();
       throw e;
     }
   };
