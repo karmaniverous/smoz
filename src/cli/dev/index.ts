@@ -1,3 +1,5 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
 import { launchOffline, type OfflineRunner } from '../local/offline';
 import { runOpenapi } from '../openapi';
 import { runRegister } from '../register';
@@ -93,9 +95,20 @@ export const runDev = async (
     if (stopped) await backend.close();
   };
 
+  /**
+   * Whether a stop came during the tasks. The openapi task blocks the event
+   * loop: a signal sent meanwhile reaches its handler in the second turn after.
+   */
+  const stoppedMeanwhile = async () => {
+    await nextTurn();
+    await nextTurn();
+    return stopped;
+  };
+
   const runScheduled = async () => {
     if (stopped) return;
     const { wrote, openapiChanged } = await runTasks();
+    if (await stoppedMeanwhile()) return;
     // Local backend refresh
     if (mode === 'offline') {
       // Restart only when route-surface can change (register wrote)
@@ -123,7 +136,9 @@ export const runDev = async (
   const schedule = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      queue = queue.then(runScheduled);
+      queue = queue.then(runScheduled).catch((e: unknown) => {
+        console.error('[dev] restart error:', (e as Error).message);
+      });
     }, 250);
   };
   // Pre-flight: run tasks before launching the local backend to avoid an immediate restart

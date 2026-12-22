@@ -3,8 +3,12 @@
   the backend starts, only when it starts one, and refreshes it before each
   backend restart. Runs don't overlap, and no backend starts after a stop.
 - #55: a change re-runs the tasks and restarts the backend, also when the
-  openapi task fails. Nothing runs after a stop.
+  openapi task or a restart fails. Nothing runs after a stop, also when the
+  signal comes while a task blocks the event loop.
 */
+import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { calls, step, hold, tasks, backend, watcher } = vi.hoisted(() => {
@@ -223,6 +227,51 @@ describe('runDev AWS session', () => {
     stop();
     await done;
   });
+
+  it('goes on after a restart that fails', async () => {
+    const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    const { done } = await start('inline');
+    const failed = Promise.reject(new Error('no tsx'));
+    // It rejects before the restart awaits it.
+    failed.catch(() => undefined);
+    hold.restart = failed;
+    watcher.change();
+    await vi.waitFor(() => {
+      expect(error).toHaveBeenCalledWith('[dev] restart error:', 'no tsx');
+    });
+
+    hold.restart = undefined;
+    calls.length = 0;
+    watcher.change();
+    await vi.waitFor(() => {
+      expect(calls).toEqual(['register', 'refresh', 'restart inline']);
+    });
+    stop();
+    await done;
+  });
+
+  // Windows can't send a process a signal it can handle.
+  it.skipIf(process.platform === 'win32')(
+    'a stop while openapi blocks: no refresh and no restart',
+    async () => {
+      const { done } = await start('inline', step('refresh'), true);
+      // `process.on` is mocked, so that a real SIGINT can't end the test run.
+      process.addListener('SIGUSR2', stop);
+      tasks.openapi = async () => {
+        // Like the real task, block right after file I/O: from there a signal
+        // takes one turn longer to arrive.
+        await readFile(import.meta.filename);
+        spawnSync('sh', ['-c', `kill -USR2 ${String(process.pid)}`]);
+        return true;
+      };
+      calls.length = 0;
+      watcher.change();
+      await done;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      process.removeListener('SIGUSR2', stop);
+      expect(calls).toEqual(['register', 'openapi', 'unwatch', 'close inline']);
+    },
+  );
 
   it('a stop during a restart closes the child it starts', async () => {
     let finish: () => void = () => undefined;
