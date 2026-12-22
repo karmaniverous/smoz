@@ -146,6 +146,34 @@ describe('seedEnvForStage', () => {
     expect(JSON.parse(out)).toEqual({ REGION: 'eu-west-1', PROFILE: 'dev' });
   });
 
+  // The CommonJS build can't load a config on Node 22.19.0, which we support.
+  it("uses the ES module build of the project's tsx", async () => {
+    const app = path.join(root, 'app-with-own-tsx');
+    const api = path.join(app, 'node_modules', 'tsx', 'api');
+    mkdirSync(api, { recursive: true });
+    writeFileSync(
+      path.join(api, '..', 'package.json'),
+      JSON.stringify({
+        exports: {
+          './esm/api': {
+            import: './api/index.mjs',
+            require: './api/index.cjs',
+          },
+        },
+      }),
+    );
+    const build = (region: string) =>
+      `tsImport = () => ({ app: {
+        global: { envKeys: ['REGION'] },
+        stage: { envKeys: [] },
+        stages: { default: { params: { REGION: '${region}' } } },
+      } });`;
+    writeFileSync(path.join(api, 'index.cjs'), `exports.${build('cjs')}`);
+    writeFileSync(path.join(api, 'index.mjs'), `export const ${build('esm')}`);
+    await seedEnvForStage(app, 'dev', false);
+    expect(seeded()).toEqual({ REGION: 'esm', STAGE: 'dev' });
+  });
+
   it("warns when the config can't be loaded, and seeds STAGE", async () => {
     process.env.STAGE = '';
     writeConfig(`throw new Error('bad config');`);

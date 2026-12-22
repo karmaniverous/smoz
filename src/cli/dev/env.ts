@@ -56,7 +56,12 @@ type SeedableApp = {
  */
 const loadApp = async (root: string): Promise<SeedableApp> => {
   const projectFile = path.resolve(root, 'package.json');
-  const tsx = createRequire(projectFile).resolve('tsx/esm/api');
+  // The ES module next to the CommonJS one that `resolve` finds, which fails on
+  // the older supported Node versions, such as 22.19.0.
+  const tsx = path.resolve(
+    createRequire(projectFile).resolve('tsx/esm/api'),
+    '../index.mjs',
+  );
   const { tsImport } = (await import(pathToFileURL(tsx).href)) as {
     tsImport: (
       specifier: string,
