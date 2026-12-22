@@ -228,7 +228,7 @@ describe('runDev AWS session', () => {
     await done;
   });
 
-  it('goes on after a restart that fails', async () => {
+  it('tries a failed restart again on the next change', async () => {
     const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
     const { done } = await start('inline');
     const failed = Promise.reject(new Error('no tsx'));
@@ -240,12 +240,19 @@ describe('runDev AWS session', () => {
       expect(error).toHaveBeenCalledWith('[dev] restart error:', 'no tsx');
     });
 
+    // The next change restarts it, even with nothing new to write.
     hold.restart = undefined;
+    tasks.wrote = [];
     calls.length = 0;
     watcher.change();
     await vi.waitFor(() => {
       expect(calls).toEqual(['register', 'refresh', 'restart inline']);
     });
+    // Once restarted, a change with nothing to write doesn't restart it again.
+    calls.length = 0;
+    watcher.change();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(calls).toEqual(['register']);
     stop();
     await done;
   });

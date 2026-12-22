@@ -105,28 +105,20 @@ export const runDev = async (
     return stopped;
   };
 
+  // Stays true when a restart fails, so that the next change tries again.
+  let restartDue = false;
   const runScheduled = async () => {
     if (stopped) return;
     const { wrote, openapiChanged } = await runTasks();
     if (await stoppedMeanwhile()) return;
-    // Local backend refresh
-    if (mode === 'offline') {
-      // Restart only when route-surface can change (register wrote)
-      if (wrote && offline) {
-        if (verbose)
-          console.log(
-            '[dev] restarting serverless-offline (register changed)...',
-          );
-        await restartBackend(offline);
-      }
-    } else if (mode === 'inline') {
-      // Restart inline only if something material changed
-      if (wrote || openapiChanged) {
-        if (verbose) console.log('[dev] restarting inline server...');
-        // inlineChild is created when mode === 'inline'; guard for safety
-        if (inlineChild) await restartBackend(inlineChild);
-      }
-    }
+    // serverless-offline only needs a restart when the route surface can change
+    // (register wrote).
+    if (wrote || (mode === 'inline' && openapiChanged)) restartDue = true;
+    const backend = offline ?? inlineChild;
+    if (!restartDue || !backend) return;
+    if (verbose) console.log(`[dev] restarting the ${String(mode)} backend...`);
+    await restartBackend(backend);
+    restartDue = false;
   };
 
   // One run at a time: AWS session refreshes must not overlap, and tasks must
