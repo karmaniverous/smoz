@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0](https://github.com/karmaniverous/smoz/compare/0.7.1...0.8.0) - 2026-12-22
+
+### 🚀 Features
+
+- *(dev)* Establish the host's AWS session for the local backend ([837ce89](https://github.com/karmaniverous/smoz/commit/837ce8959d337465d4ba8704807c9a5a1dd73e80))
+
+### 🐛 Bug Fixes
+
+- *(dev)* Under auto, only add to the AWS environment ([dd76220](https://github.com/karmaniverous/smoz/commit/dd762203bbdc820891adae28ab6636f67a2a6d09))
+- *(dev)* React to file changes, --no-register and --no-openapi ([4004acb](https://github.com/karmaniverous/smoz/commit/4004acba364e2831ee025df16ea3426f1c42d61d))
+- *(dev)* Keep going after a failed restart, and start no login after a stop ([33e2ba1](https://github.com/karmaniverous/smoz/commit/33e2ba173bc96e5163defd0bee14cee32d0557d5))
+- *(dev)* Try a failed restart again on the next change ([51e588b](https://github.com/karmaniverous/smoz/commit/51e588bcc38304f937982a3339a4b279adac12c5))
+- *(dev)* Seed the environment from the app's own config ([c28c179](https://github.com/karmaniverous/smoz/commit/c28c179c34137e5cd4838f55cd0ea160855544a9))
+- *(dev)* Load the app config with the project's tsx ([0a36a0f](https://github.com/karmaniverous/smoz/commit/0a36a0fb4a4aae1004d0137dfe7ce4317eca9600))
+- *(dev)* Load tsx's ES module build, for older supported Node versions ([eb64d30](https://github.com/karmaniverous/smoz/commit/eb64d304330394b724d803513337559b78eac8ee))
+
+### 💼 Other
+
+- Added license key ([4bd875d](https://github.com/karmaniverous/smoz/commit/4bd875d7ed699dd529f7d61c94a19d3d594c75e7))
+
+### 📚 Documentation
+
+- Standardize README footer ([871226a](https://github.com/karmaniverous/smoz/commit/871226af19a99540dede49c6a1d3a5d62f1826cb))
+
+### 🧪 Testing
+
+- *(dev)* Pin the stop during a restart ([a088632](https://github.com/karmaniverous/smoz/commit/a08863208f689e5339c9bc19ed51fe5813c6f88b))
+- *(dev)* Pin the debounce, openapi restarts and watch errors ([b188ace](https://github.com/karmaniverous/smoz/commit/b188ace73f0bd1f10ee28fb41d509ea0df0366b4))
+- *(dev)* Share the change and calls helpers ([068208a](https://github.com/karmaniverous/smoz/commit/068208aaa62c2213ba05343a797d9e79566b6b6a))
+- *(dev)* Keep the test process out of the temp app ([a2a5983](https://github.com/karmaniverous/smoz/commit/a2a598367c880a9c1eddfe06820c6588aed5deb5))
 ## [0.7.1](https://github.com/karmaniverous/smoz/compare/0.7.0...0.7.1) - 2026-11-21
 
 ### 🚀 Features
