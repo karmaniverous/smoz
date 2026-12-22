@@ -88,17 +88,35 @@ describe('createDevAwsSession', () => {
       [cli, { refresh: true }],
     ]);
     // Never print credentials.
-    expect(logged()).toContain('credentials=yes');
+    expect(logged()).toContain('session ready');
     expect(logged()).not.toMatch(/first|second/);
   });
 
-  it('auto: leaves static keys already in the environment alone', async () => {
-    vi.stubEnv('AWS_ACCESS_KEY_ID', 'ambient');
-    vi.stubEnv('AWS_SECRET_ACCESS_KEY', 's');
+  it.each([
+    ['static keys', { AWS_ACCESS_KEY_ID: 'a', AWS_SECRET_ACCESS_KEY: 's' }],
+    ['AWS_PROFILE', { AWS_PROFILE: 'mine' }],
+  ])('auto: leaves %s already in the environment alone', async (_, env) => {
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
     const aws = create('auto');
     await aws.establish();
     await aws.refresh();
     expect(ensureAwsSession).not.toHaveBeenCalled();
+    expect(process.env).toMatchObject(env);
+  });
+
+  it('auto keeps an AWS_REGION already set, always does not', async () => {
+    vi.stubEnv('AWS_REGION', 'us-west-2');
+    ensureAwsSession.mockImplementation(establishes(withKeys('k')));
+    const aws = create('auto');
+    await aws.establish();
+    // The session has set AWS_REGION by now; the first value still counts.
+    await aws.refresh();
+    await create('always').establish();
+    expect(ensureAwsSession.mock.calls.map(([, o]) => o)).toEqual([
+      { refresh: false, overrides: { region: 'us-west-2' } },
+      { refresh: true, overrides: { region: 'us-west-2' } },
+      { refresh: false },
+    ]);
   });
 
   it('auto: an access key id without its secret is not static keys', async () => {
@@ -106,14 +124,6 @@ describe('createDevAwsSession', () => {
     ensureAwsSession.mockImplementation(establishes(withKeys('session')));
     await create('auto').establish();
     expect(process.env.AWS_ACCESS_KEY_ID).toBe('session');
-  });
-
-  it('auto: without credentials, restores the environment', async () => {
-    vi.stubEnv('AWS_PROFILE', 'from-shell');
-    ensureAwsSession.mockImplementation(establishes(withoutKeys));
-    await create('auto').establish();
-    expect(process.env.AWS_PROFILE).toBe('from-shell');
-    expect('AWS_REGION' in process.env).toBe(false);
   });
 
   it('auto: a failed login warns, and a restart tries again', async () => {
@@ -143,6 +153,9 @@ describe('createDevAwsSession', () => {
     await create('always').establish();
     expect(process.env.AWS_PROFILE).toBe('missing');
     expect(process.env.AWS_ACCESS_KEY_ID).toBeUndefined();
+    expect(vi.mocked(console.warn).mock.calls[0]?.[0]).toContain(
+      'no credentials found (profile=missing)',
+    );
   });
 
   it('always: fails without an aws plugin, and on a failed login', async () => {

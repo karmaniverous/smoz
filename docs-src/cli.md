@@ -181,11 +181,12 @@ Notes:
 AWS_LOCAL_PROFILE=my-profile
 ```
 
-The session needs the AWS CLI v2 and is established once, when `dev` starts (not with `--local false`). When `dev` restarts the backend it gets a new set of keys first, because exported role and SSO keys expire. A backend that runs past the expiry without a restart keeps its old keys: restart `dev`.
+The session needs the AWS CLI v2 and is established once, when `dev` starts (not with `--local false`). Exported role and SSO keys expire: when AWS calls start to fail in a long run, restart `dev`. A backend restart that `dev` does itself also gets new keys.
 
-`dev` still starts without AWS. By default (`auto`):
+`dev` still starts without AWS. By default (`auto`), it only adds what is missing:
 
-- With `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` already set (CI, or inside `aws -c`), it uses those keys and asks for nothing.
+- With `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` already set (CI, or inside `aws -c`), or `AWS_PROFILE` set (in your shell or dotenv files), it leaves those in charge and asks for nothing. `AWS_LOCAL_PROFILE` is different: AWS SDKs ignore it, so `dev` turns it into a session.
+- An `AWS_REGION` already set, also by [env seeding](#dev), stays. Otherwise the region comes from the `aws` plugin.
 - Without an `aws` plugin, a profile or credentials, it leaves the environment as it was. `--verbose` says so.
 - If an SSO login fails, it prints a warning and starts anyway. `aws sso login` only runs when `plugins.aws.loginOnDemand` is on, in an interactive terminal.
 
@@ -196,5 +197,5 @@ Set the default for a project with `plugins.smoz.aws` in `getdotenv.config.json`
 ```
 
 - `auto` — the default, as above.
-- `always` (`--aws`) — use the plugin's session even when keys are already set. `dev` fails if the CLI has no `aws` plugin or the login fails. Missing credentials alone don't fail it.
+- `always` (`--aws`) — use the plugin's session and region, whatever is already set. `dev` fails if the CLI has no `aws` plugin or the login fails. Missing credentials only print a warning.
 - `never` (`--no-aws`) — no AWS session.

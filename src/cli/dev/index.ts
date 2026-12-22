@@ -99,11 +99,15 @@ export const runDev = async (
 
   // Resolve the AWS session again first: a long dev run outlives its keys.
   let stopped = false;
-  const restartBackend = async (restart: () => Promise<void>) => {
+  const restartBackend = async (backend: {
+    restart: () => Promise<void>;
+    close: () => Promise<void>;
+  }) => {
     await opts.aws?.refresh();
-    // The refresh can take a while (a login): don't start a child after stop.
-
-    if (!stopped) await restart();
+    // A stop can come during the refresh (a login) or the restart: leave no
+    // child running after it.
+    if (!stopped) await backend.restart();
+    if (stopped) await backend.close();
   };
 
   const runScheduled = async () => {
@@ -117,14 +121,14 @@ export const runDev = async (
           console.log(
             '[dev] restarting serverless-offline (register changed)...',
           );
-        await restartBackend(offline.restart);
+        await restartBackend(offline);
       }
     } else if (mode === 'inline') {
       // Restart inline only if something material changed
       if (wrote || openapiChanged) {
         if (verbose) console.log('[dev] restarting inline server...');
         // inlineChild is created when mode === 'inline'; guard for safety
-        if (inlineChild) await restartBackend(inlineChild.restart);
+        if (inlineChild) await restartBackend(inlineChild);
       }
     }
   };

@@ -26,11 +26,14 @@ import type { runDev as RunDev } from '@/src/cli/dev/index';
 
 import { setupSmozCommands, smozPlugin } from './smoz';
 
-// Exports key<n> on its nth export-credentials call; other calls fail.
+// Exports key<n> on its nth export-credentials call; other calls fail. With
+// AWS_STUB_FAIL, only that call works.
 const awsStub = `#!/bin/sh
 echo "$*" >> "$AWS_STUB_LOG"
+[ -n "$AWS_STUB_FAIL" ] && [ "$*" != "$AWS_STUB_FAIL" ] && exit 1
 case "$*" in
   "configure get region --profile dev") echo eu-west-1 ;;
+  "configure get sso_session --profile dev") echo my-sso ;;
   "configure export-credentials --profile dev"*)
     n=$(grep -c export-credentials "$AWS_STUB_LOG")
     echo "{\\"AccessKeyId\\":\\"key$n\\",\\"SecretAccessKey\\":\\"s\\",\\"SessionToken\\":\\"t\\"}" ;;
@@ -106,6 +109,66 @@ describe.skipIf(process.platform === 'win32')('smoz dev AWS session', () => {
     expect(seen).toEqual([
       { key: 'key1', region: 'eu-west-1' },
       { key: 'key2', region: 'eu-west-1' },
+    ]);
+  });
+
+  /** All AWS_* variables but the stand-in's own. */
+  const allAwsEnv = () =>
+    Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([k]) => k.startsWith('AWS_') && !k.startsWith('AWS_STUB_'),
+      ),
+    );
+
+  it('auto: a refresh without credentials changes nothing', async () => {
+    let before: unknown, after: unknown;
+    runDev.mockImplementation(async (_root, { aws }) => {
+      await aws?.establish();
+      before = allAwsEnv();
+      vi.stubEnv('AWS_STUB_FAIL', 'nothing');
+      await aws?.refresh();
+      after = allAwsEnv();
+    });
+    await run([]);
+    expect(before).toMatchObject({
+      AWS_ACCESS_KEY_ID: 'key1',
+      AWS_REGION: 'eu-west-1',
+    });
+    expect(after).toEqual(before);
+  });
+
+  it('auto: no credentials, then a failed login, change nothing', async () => {
+    writeFileSync(
+      path.join(dir, 'getdotenv.config.json'),
+      JSON.stringify({ plugins: { aws: { loginOnDemand: true } } }),
+    );
+    // A terminal, not CI: get-dotenv then tries the login, which fails.
+    vi.stubEnv('CI', undefined);
+    const { isTTY } = process.stdin;
+    const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
+    const seen: unknown[] = [];
+    vi.stubEnv('AWS_STUB_FAIL', 'nothing');
+    runDev.mockImplementation(async (_root, { aws }) => {
+      seen.push(allAwsEnv());
+      await aws?.establish();
+      seen.push(allAwsEnv());
+      // Now the profile is an SSO profile, so the login is tried.
+      vi.stubEnv('AWS_STUB_FAIL', 'configure get sso_session --profile dev');
+      await aws?.refresh();
+      seen.push(allAwsEnv());
+    });
+    try {
+      process.stdin.isTTY = true;
+      await run([]);
+      expect(warn.mock.calls[0]?.[0]).toContain('sso login failed');
+    } finally {
+      process.stdin.isTTY = isTTY;
+      warn.mockRestore();
+    }
+    expect(seen).toEqual([
+      { AWS_LOCAL_PROFILE: 'dev' },
+      { AWS_LOCAL_PROFILE: 'dev' },
+      { AWS_LOCAL_PROFILE: 'dev' },
     ]);
   });
 

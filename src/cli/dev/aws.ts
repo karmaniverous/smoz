@@ -13,11 +13,12 @@ import type { SmozPluginConfig } from './config';
 
 /**
  * When `smoz dev` establishes the session.
- * - `auto`: when the host mounts an `aws` plugin and the environment has no
- *   static keys yet. It never stops `dev`: without credentials, the
- *   environment stays as it was.
- * - `always`: replaces static keys too, and fails without an `aws` plugin or
- *   when the login fails.
+ * - `auto`: when the host mounts an `aws` plugin and the environment has
+ *   neither static keys nor `AWS_PROFILE` yet. It only adds what is missing
+ *   (an `AWS_REGION` already set stays) and never stops `dev`: without
+ *   credentials, the environment stays as it was.
+ * - `always`: the plugin's session, whatever is set already. Fails without an
+ *   `aws` plugin or when the login fails.
  * - `never`: not at all.
  */
 export type AwsMode = NonNullable<SmozPluginConfig['aws']>;
@@ -34,16 +35,26 @@ export interface DevAwsSession {
   refresh: () => Promise<void>;
 }
 
-const hasStaticKeys = (): boolean =>
-  !!process.env.AWS_ACCESS_KEY_ID && !!process.env.AWS_SECRET_ACCESS_KEY;
+/** What the environment already tells an AWS SDK to use, if anything. */
+const ambientCredentials = (): string | undefined => {
+  const { AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_PROFILE } = process.env;
+  if (AWS_ACCESS_KEY_ID && AWS_SECRET_ACCESS_KEY) return 'static keys';
+  return AWS_PROFILE ? 'AWS_PROFILE' : undefined;
+};
 
-/** Set `process.env[key]` back to its value in `before` for each key. */
-const restoreEnv = (before: NodeJS.ProcessEnv, keys: string[]): void => {
-  for (const key of keys) {
-    const value = before[key];
-    if (value === undefined) Reflect.deleteProperty(process.env, key);
-    else process.env[key] = value;
-  }
+/**
+ * Take a snapshot of the `AWS_*` variables.
+ *
+ * @returns a function that puts all of them back, removing any added since
+ */
+const snapshotAwsEnv = (): (() => void) => {
+  const entries = () =>
+    Object.entries(process.env).filter(([k]) => k.startsWith('AWS_'));
+  const before = entries();
+  return () => {
+    for (const [key] of entries()) Reflect.deleteProperty(process.env, key);
+    for (const [key, value] of before) process.env[key] = value;
+  };
 };
 
 /**
@@ -59,28 +70,43 @@ export const createDevAwsSession = (
   verbose: boolean,
 ): DevAwsSession => {
   let active = false;
+  // Read before the first session, which sets AWS_REGION itself.
+  let region: string | undefined;
   const log = (message: string) => {
     if (verbose) console.log(`[dev] aws: ${message}`);
   };
 
   /** Returns false when the host mounts no `aws` plugin. */
   const resolve = async (refresh: boolean): Promise<boolean> => {
-    const before = { ...process.env };
-    const session = await ensureAwsSession(cli, { refresh });
-    if (!session) return false;
-    const { profile, region, credentials } = session.context;
-    if (!credentials && mode === 'auto') {
-      // A profile without credentials would hide the ones the backend may
-      // find itself (another profile, an instance role).
-      restoreEnv(before, Object.keys(session.env));
-      log('no credentials found; environment unchanged');
-    } else {
-      log(
-        `session ready (profile=${profile ?? '-'} region=${region ?? '-'} ` +
-          `credentials=${credentials ? 'yes' : 'no'})`,
-      );
+    const restore = snapshotAwsEnv();
+    try {
+      const session = await ensureAwsSession(cli, {
+        refresh,
+        ...(region ? { overrides: { region } } : {}),
+      });
+      if (!session) return false;
+      const { profile, credentials } = session.context;
+      if (credentials) {
+        log(
+          `session ready (profile=${profile ?? '-'} region=${session.context.region ?? '-'})`,
+        );
+      } else if (mode === 'auto') {
+        // A profile without credentials would hide the ones the backend may
+        // find itself (an instance role).
+        restore();
+        log('no credentials found; environment unchanged');
+      } else {
+        console.warn(
+          `[dev] aws: no credentials found (profile=${profile ?? '-'})`,
+        );
+      }
+      return true;
+    } catch (e) {
+      // A failed refresh leaves the plugin's last session in process.env,
+      // which `auto` may have turned down.
+      if (mode === 'auto') restore();
+      throw e;
     }
-    return true;
   };
 
   const warn = (e: unknown) => {
@@ -92,9 +118,13 @@ export const createDevAwsSession = (
   return {
     establish: async () => {
       if (mode === 'never') return;
-      if (mode === 'auto' && hasStaticKeys()) {
-        log('using the static keys already in the environment');
-        return;
+      if (mode === 'auto') {
+        const ambient = ambientCredentials();
+        if (ambient) {
+          log(`using the ${ambient} already in the environment`);
+          return;
+        }
+        region = process.env.AWS_REGION;
       }
       try {
         active = await resolve(false);

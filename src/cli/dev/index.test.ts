@@ -7,22 +7,29 @@ import { EventEmitter } from 'node:events';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { calls, step, backend, watcher } = vi.hoisted(() => {
+const { calls, step, hold, backend, watcher } = vi.hoisted(() => {
   const calls: string[] = [];
   /** An async function that records `name`. */
   const step = (name: string) => () => {
     calls.push(name);
     return Promise.resolve();
   };
+  /** Makes a restart take as long as this promise. */
+  const hold: { restart?: Promise<void> | undefined } = {};
   const backend = (kind: string) => () => {
     calls.push(`launch ${kind}`);
     return Promise.resolve({
-      restart: step(`restart ${kind}`),
+      restart: async () => {
+        calls.push(`restart ${kind}`);
+        if (!hold.restart) return;
+        await hold.restart;
+        calls.push(`restarted ${kind}`);
+      },
       close: step(`close ${kind}`),
     });
   };
   const watcher: { current?: EventEmitter } = {};
-  return { calls, step, backend, watcher };
+  return { calls, step, hold, backend, watcher };
 });
 
 vi.mock('chokidar', () => ({
@@ -54,6 +61,7 @@ describe('runDev AWS session', () => {
   beforeEach(() => {
     calls.length = 0;
     handlers.clear();
+    hold.restart = undefined;
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.spyOn(process, 'on').mockImplementation((event, listener) => {
       handlers.set(event, listener as () => void);
@@ -143,5 +151,24 @@ describe('runDev AWS session', () => {
     finish();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(calls.filter((c) => c === 'restart inline')).toHaveLength(1);
+  });
+
+  it('a stop during a restart closes the child it starts', async () => {
+    const { done } = await start('offline', () => {
+      calls.push('refresh');
+      // The restart starts right after this.
+      setTimeout(stop, 0);
+      return Promise.resolve();
+    });
+    hold.restart = new Promise((resolve) => setTimeout(resolve, 20));
+    watcher.current?.emit('change');
+    await done;
+    await vi.waitFor(() => {
+      expect(calls.at(-1)).toBe('close offline');
+      expect(calls.indexOf('restarted offline')).toBeGreaterThan(0);
+    });
+    expect(calls.lastIndexOf('close offline')).toBeGreaterThan(
+      calls.indexOf('restarted offline'),
+    );
   });
 });
