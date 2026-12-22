@@ -105,6 +105,16 @@ describe('runDev AWS session', () => {
     return { done };
   };
 
+  /** Change a watched file, and record the calls from here. */
+  const change = () => {
+    calls.length = 0;
+    watcher.change();
+  };
+  const expectCalls = (expected: string[]) =>
+    vi.waitFor(() => {
+      expect(calls).toEqual(expected);
+    });
+
   it.each(['inline', 'offline'] as const)(
     '%s: establishes before the launch, refreshes before a restart',
     async (kind) => {
@@ -116,11 +126,8 @@ describe('runDev AWS session', () => {
         `launch ${kind}`,
       ]);
 
-      calls.length = 0;
-      watcher.change();
-      await vi.waitFor(() => {
-        expect(calls).toEqual(['register', 'refresh', `restart ${kind}`]);
-      });
+      change();
+      await expectCalls(['register', 'refresh', `restart ${kind}`]);
       stop();
       await done;
     },
@@ -142,8 +149,7 @@ describe('runDev AWS session', () => {
       });
     });
     const { done } = await start('inline', refresh);
-    calls.length = 0;
-    watcher.change();
+    change();
     await vi.waitFor(() => {
       expect(refresh).toHaveBeenCalledTimes(1);
     });
@@ -180,8 +186,7 @@ describe('runDev AWS session', () => {
 
   it('a burst of changes runs the tasks once', async () => {
     const { done } = await start('inline');
-    calls.length = 0;
-    watcher.change();
+    change();
     watcher.change();
     // Longer than two 250 ms debounces.
     await new Promise((resolve) => setTimeout(resolve, 600));
@@ -200,8 +205,7 @@ describe('runDev AWS session', () => {
       tasks.wrote = [];
       tasks.openapi = () => Promise.resolve(changed);
       const { done } = await start(kind, step('refresh'), true);
-      calls.length = 0;
-      watcher.change();
+      change();
       await new Promise((resolve) => setTimeout(resolve, 400));
       expect(calls).toEqual(['register', 'openapi', ...then]);
       stop();
@@ -213,16 +217,8 @@ describe('runDev AWS session', () => {
     tasks.openapi = () => Promise.reject(new Error('openapi failed'));
     const error = vi.spyOn(console, 'error').mockReturnValue(undefined);
     const { done } = await start('offline', step('refresh'), true);
-    calls.length = 0;
-    watcher.change();
-    await vi.waitFor(() => {
-      expect(calls).toEqual([
-        'register',
-        'openapi',
-        'refresh',
-        'restart offline',
-      ]);
-    });
+    change();
+    await expectCalls(['register', 'openapi', 'refresh', 'restart offline']);
     expect(error).toHaveBeenCalledWith('[dev] task error:', 'openapi failed');
     stop();
     await done;
@@ -243,14 +239,10 @@ describe('runDev AWS session', () => {
     // The next change restarts it, even with nothing new to write.
     hold.restart = undefined;
     tasks.wrote = [];
-    calls.length = 0;
-    watcher.change();
-    await vi.waitFor(() => {
-      expect(calls).toEqual(['register', 'refresh', 'restart inline']);
-    });
+    change();
+    await expectCalls(['register', 'refresh', 'restart inline']);
     // Once restarted, a change with nothing to write doesn't restart it again.
-    calls.length = 0;
-    watcher.change();
+    change();
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(calls).toEqual(['register']);
     stop();
@@ -271,8 +263,7 @@ describe('runDev AWS session', () => {
         spawnSync('sh', ['-c', `kill -USR2 ${String(process.pid)}`]);
         return true;
       };
-      calls.length = 0;
-      watcher.change();
+      change();
       await done;
       await new Promise((resolve) => setTimeout(resolve, 50));
       process.removeListener('SIGUSR2', stop);
@@ -286,8 +277,7 @@ describe('runDev AWS session', () => {
       finish = resolve;
     });
     const { done } = await start('offline');
-    calls.length = 0;
-    watcher.change();
+    change();
     await vi.waitFor(() => {
       expect(calls).toContain('restart offline');
     });
