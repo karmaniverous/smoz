@@ -36,7 +36,7 @@ describe('serverless/plugin', () => {
       runHook(name);
       expect(spawnSync).toHaveBeenCalledWith(
         process.execPath,
-        [path.resolve(__dirname, '../cli/index.cjs'), 'register'],
+        [path.resolve(__dirname, '../cli/index.mjs'), 'register'],
         { stdio: 'inherit', shell: false },
       );
     },

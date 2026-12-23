@@ -9,7 +9,8 @@
  *   load with get-dotenv's module-not-found error;
  * - the `smoz` bin prints the three-route install hint and exits 1;
  * - with get-dotenv installed, the packed bin scaffolds into an empty cwd even
- *   when an ancestor directory has its own package.json;
+ *   when an ancestor directory has its own package.json, and the packed
+ *   Serverless plugin runs `register` there;
  * - `tsc` with `skipLibCheck: false` type-checks a consumer of the main entry;
  * - zod is imported, not bundled.
  *
@@ -278,8 +279,16 @@ try {
       `packed init created no package.json in its cwd:\n${init.stderr}${init.stdout}`,
     );
 
+  const register = node(scaffold, [
+    '--input-type=module',
+    '-e',
+    "const { default: P } = await import('@karmaniverous/smoz/serverless-plugin'); new P({ service: { provider: {} } }).hooks['before:package:initialize']();",
+  ]);
+  if (register.status !== 0)
+    fail(`packed Serverless plugin failed:\n${register.stderr}`);
+
   console.log(
-    'verify:package: main entry, ./cli, bin hint, packed init cwd, tsc (skipLibCheck: false) and zod external all OK',
+    'verify:package: main entry, ./cli, bin hint, packed init cwd, Serverless plugin, tsc (skipLibCheck: false) and zod external all OK',
   );
 } finally {
   rmSync(work, { recursive: true, force: true });

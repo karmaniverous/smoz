@@ -13,8 +13,8 @@ import path from 'node:path';
 
 const runRegister = (): void => {
   // Resolve the packaged CLI entry relative to the compiled CJS plugin:
-  // dist/cjs/serverless-plugin.js -> ../cli/index.cjs
-  const cliPath = path.resolve(__dirname, '../cli/index.cjs');
+  // dist/cjs/serverless-plugin.js -> ../cli/index.mjs
+  const cliPath = path.resolve(import.meta.dirname, '../cli/index.mjs');
   const res = spawnSync(process.execPath, [cliPath, 'register'], {
     stdio: 'inherit',
     shell: false,
