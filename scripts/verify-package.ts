@@ -13,8 +13,9 @@
  * - `tsc` with `skipLibCheck: false` type-checks a consumer of the main entry;
  * - zod is imported, not bundled.
  *
- * Usage: `tsx scripts/verify-package.ts`. Needs the network (or npm's cache)
- * for smoz's own dependencies.
+ * Usage: `tsx scripts/verify-package.ts`. Needs the network. Don't pass
+ * `--prefer-offline` to the installs: npm then trusts cached package info of
+ * any age, which can miss a version that a newer release requires (ETARGET).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -102,7 +103,6 @@ try {
       '--no-audit',
       '--no-fund',
       '--ignore-scripts',
-      '--prefer-offline',
       path.join(packDir, tarball!),
       // The type check's own inputs (not get-dotenv).
       `@types/node@${installedVersion('@types/node')}`,
@@ -174,7 +174,6 @@ try {
       '--no-audit',
       '--no-fund',
       '--ignore-scripts',
-      '--prefer-offline',
       ...otherPeers,
       ...declarationPeers,
     ],
@@ -249,7 +248,6 @@ try {
       '--no-audit',
       '--no-fund',
       '--ignore-scripts',
-      '--prefer-offline',
       `@karmaniverous/get-dotenv@${installedVersion('@karmaniverous/get-dotenv')}`,
     ],
     app,
