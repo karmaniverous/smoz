@@ -17,6 +17,8 @@ export interface FunctionWorkerData {
   exportName: string;
   /** Variables Node would act on as it starts; set once the module has loaded. */
   lateEnv: Record<string, string>;
+  /** Variables only tsx needed, to start in the worker; removed before the module loads. */
+  loaderNames: string[];
 }
 
 /** A request to the worker. */
@@ -32,6 +34,13 @@ export type ResultMessage =
 
 /** Node reads these as it starts, before a handler can check the runtime. */
 const LATE_NAMES = ['NODE_OPTIONS', 'NODE_PATH'];
+
+/** Names the project's tsconfig, for its path aliases. tsx reads it in each thread. */
+const TSX_TSCONFIG = 'TSX_TSCONFIG_PATH';
+
+/** Code can throw anything; the listener reports an error's message. */
+export const asError = (thrown: unknown): Error =>
+  thrown instanceof Error ? thrown : new Error(String(thrown));
 
 /** The worker's module: built beside the server, or its source under tsx. */
 const workerEntry = (): string =>
@@ -67,14 +76,22 @@ export const createWorkerHandler = (fn: {
   let current: { worker: Worker; pending: Map<number, Pending> } | undefined;
   let nextId = 0;
 
+  const tsconfig = process.env[TSX_TSCONFIG];
+  const loaderEnv =
+    tsconfig && !(TSX_TSCONFIG in fn.env) ? { [TSX_TSCONFIG]: tsconfig } : {};
+
   const start = () => {
     const workerData: FunctionWorkerData = {
       moduleUrl: fn.moduleUrl,
       exportName: fn.exportName,
       lateEnv: Object.fromEntries(entries.filter(isLate)),
+      loaderNames: Object.keys(loaderEnv),
     };
     const worker = new Worker(workerEntry(), {
-      env: Object.fromEntries(entries.filter((e) => !isLate(e))),
+      env: {
+        ...loaderEnv,
+        ...Object.fromEntries(entries.filter((e) => !isLate(e))),
+      },
       workerData,
     });
     const started = { worker, pending: new Map<number, Pending>() };
@@ -98,9 +115,9 @@ export const createWorkerHandler = (fn: {
           JSON.parse(message.result ?? 'null') as APIGatewayProxyResult,
         );
     });
-    worker.on('error', (error: Error) => {
-      console.error(`[inline] ${fn.name}:`, error);
-      end(error);
+    worker.on('error', (thrown: unknown) => {
+      console.error(`[inline] ${fn.name}:`, thrown);
+      end(asError(thrown));
     });
     worker.on('exit', (code) => {
       end(new Error(`${fn.name} exited (code ${String(code)})`));

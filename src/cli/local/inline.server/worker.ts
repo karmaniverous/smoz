@@ -11,18 +11,17 @@ import type { Context } from 'aws-lambda';
 
 import { StubLambdaContext } from '@/src/runtime/lambdaContext';
 
-import type {
-  FunctionWorkerData,
-  InvokeMessage,
-  ResultMessage,
+import {
+  asError,
+  type FunctionWorkerData,
+  type InvokeMessage,
+  type ResultMessage,
 } from './functionWorker';
 
 type LambdaHandler = (event: unknown, context: Context) => Promise<unknown>;
 
-const { moduleUrl, exportName, lateEnv } = workerData as FunctionWorkerData;
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const { moduleUrl, exportName, lateEnv, loaderNames } =
+  workerData as FunctionWorkerData;
 
 /** Lambda context stub passed to every inline handler. */
 const lambdaContext = (): Context =>
@@ -35,6 +34,7 @@ const lambdaContext = (): Context =>
   });
 
 const load = async (): Promise<LambdaHandler> => {
+  for (const name of loaderNames) Reflect.deleteProperty(process.env, name);
   const mod = (await import(moduleUrl)) as Record<string, unknown>;
   // Not earlier: tsx starts threads and processes of its own for the import, and
   // they would act on these.
@@ -54,13 +54,13 @@ const invoke = async ({ id, event }: InvokeMessage): Promise<ResultMessage> => {
   try {
     handler = await loaded;
   } catch (error) {
-    return { id, error: messageOf(error), failedToLoad: true };
+    return { id, error: asError(error).message, failedToLoad: true };
   }
   try {
     const result = await handler(event, lambdaContext());
     return { id, result: JSON.stringify(result) };
   } catch (error) {
-    return { id, error: messageOf(error), failedToLoad: false };
+    return { id, error: asError(error).message, failedToLoad: false };
   }
 };
 

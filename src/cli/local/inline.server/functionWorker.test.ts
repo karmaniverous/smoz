@@ -45,6 +45,11 @@ const functions = {
       setTimeout(() => { throw new Error('uncaught'); });
       return new Promise(() => undefined);
     };`,
+  throwsNull: `
+    export const handler = () => {
+      setTimeout(() => { throw null; });
+      return new Promise(() => undefined);
+    };`,
   exit: `
     export const handler = async () => process.exit(3);`,
 };
@@ -66,9 +71,10 @@ describe('functions under the inline server', () => {
       'junction',
     );
     write('package.json', '{ "type": "module" }');
-    // The server runs from source here, whose imports use this alias.
+    // The server runs from source here, whose imports use this alias. tsx has to
+    // find it in the worker too, through TSX_TSCONFIG_PATH.
     write(
-      'tsconfig.json',
+      'tsconfig.dev.json',
       JSON.stringify({
         compilerOptions: { paths: { '@/src/*': [path.resolve('src/*')] } },
       }),
@@ -103,6 +109,7 @@ describe('functions under the inline server', () => {
       DB_URL: 'http://localhost:8000',
       NAME: 'from the shell',
       LEAK: '1',
+      TSX_TSCONFIG_PATH: path.join(root, 'tsconfig.dev.json'),
     });
   }, 25000);
   afterAll(async () => {
@@ -158,6 +165,10 @@ describe('functions under the inline server', () => {
       body: expect.stringContaining('uncaught') as string,
     });
     expect(await get('crash')).toEqual({ status: 200, body: 'back' });
+    expect(await get('throwsNull')).toMatchObject({
+      status: 500,
+      body: expect.stringContaining('null') as string,
+    });
     expect(await get('exit')).toMatchObject({
       status: 500,
       body: expect.stringContaining('code 3') as string,
