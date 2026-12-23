@@ -1,13 +1,14 @@
 /**
  * Business handler types: the shaped event a handler receives (its event
  * schema's parsed output overlaid on the base event), the options it gets
- * (typed env, logger), and the handler signature itself.
+ * (typed env, logger, runtime), and the handler signature itself.
  *
  * @packageDocumentation
  */
 import type { Context } from 'aws-lambda';
 import type { z } from 'zod';
 
+import type { Runtime } from '@/src/runtime/getRuntime';
 import type { ConsoleLogger } from '@/src/types/Loggable';
 
 /**
@@ -77,6 +78,8 @@ export type HandlerOptions<
   securityContext?: unknown;
   /** REQUIRED and must satisfy ConsoleLogger. */
   logger: ConsoleLogger;
+  /** Where the function runs: `'lambda'` when deployed, else `'local'`. */
+  runtime: Runtime;
 };
 
 /**

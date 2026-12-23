@@ -50,6 +50,9 @@ export type { LambdaEvent } from './types/LambdaEvent';
 export type { ConsoleLogger } from './types/Loggable';
 export type { SecurityContextHttpEventMap } from './types/SecurityContextHttpEventMap';
 
+// Where the code runs, for code outside a handler (handlers: options.runtime)
+export { getRuntime, type Runtime } from './runtime/getRuntime';
+
 // Path utilities (context → path mapping)
 export { buildPathElements, inferContextFromPath } from './http/buildPath';
 

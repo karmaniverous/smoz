@@ -23,6 +23,7 @@ import {
   parseTypedEnv,
   splitKeysBySchema,
 } from '@/src/runtime/envBuilder';
+import { getRuntime } from '@/src/runtime/getRuntime';
 import type { FunctionConfig } from '@/src/types/FunctionConfig';
 import type { Handler, ShapedEvent } from '@/src/types/Handler';
 import { parseWithZod, shapeEvent } from '@/src/util/zodValidate';
@@ -125,6 +126,7 @@ export function wrapHandler<
       process.env as Record<string, unknown>,
     ) as Env;
     const logger = console;
+    const runtime = getRuntime();
 
     // Non-HTTP: call business directly
     const httpTokens = opts?.httpEventTypeTokens ?? defaultHttpEventTypeTokens;
@@ -137,7 +139,7 @@ export function wrapHandler<
       const result = await business(
         shaped as ShapedEvent<EventSchema, EventTypeMap[EventType]>,
         context,
-        { env, logger },
+        { env, logger, runtime },
       );
       parseWithZod(result, functionConfig.responseSchema, logger, 'response');
       return result;
@@ -178,6 +180,7 @@ export function wrapHandler<
       business(e as ShapedEvent<EventSchema, EventTypeMap[EventType]>, c, {
         env,
         logger,
+        runtime,
       }),
     ).use(http);
 

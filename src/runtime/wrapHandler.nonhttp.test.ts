@@ -54,6 +54,7 @@ describe('wrapHandler (non-HTTP)', () => {
     const handler = fn.handler(async (_event, _ctx, opts) => {
       // env should be present
       expect(typeof opts.env.REGION).toBe('string');
+      expect(opts.runtime).toBe('local');
       return 'ok';
     });
     const ctx: Context = createLambdaContext();
