@@ -100,6 +100,11 @@ describe('loadServerlessConfig and binaryMediaTypesFrom', () => {
     expect((await loadBinaryMediaTypes(root)).types).toEqual(['image/png']);
   });
 
+  it('reads a serverless.ts without a default export as an empty config', async () => {
+    const root = project('export const other = 1;\n');
+    expect(await loadServerlessConfig(root)).toEqual({ config: {} });
+  });
+
   it('applies none when serverless.ts sets none, as API Gateway does', async () => {
     const root = project("export default { provider: { name: 'aws' } };\n");
     expect((await loadBinaryMediaTypes(root)).types).toEqual([]);
