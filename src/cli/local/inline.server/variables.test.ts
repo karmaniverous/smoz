@@ -36,7 +36,11 @@ describe('resolveVariables', () => {
     ['a number', 5, '5'],
     ['a boolean', false, 'false'],
     ["the stage's param", '${param:NAME}', 'svc-dev'],
-    ["a default stage's param", '${param:PORT}', '81'],
+    [
+      'top-level params of the stage over the default stage',
+      '${param:PORT}',
+      '81',
+    ],
     ["params' stage and default", '${param:BOTH}-${param:OLD}', 'old-dev-old'],
     ['env', '${env:FROM_SHELL}', 'shell'],
     ['opt and sls stage', '${opt:stage}-${sls:stage}', 'dev-dev'],
