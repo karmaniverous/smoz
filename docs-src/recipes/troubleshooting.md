@@ -17,7 +17,7 @@ Fix:
 npx smoz register
 ```
 
-Tip: Commit the generated `register.*.ts` to keep typecheck stable. The Serverless plugin (exported as `@karmaniverous/smoz/serverless-plugin`) runs `smoz register` before package/deploy.
+Tip: Commit the generated `register.*.ts` to keep typecheck stable. The Serverless plugin (exported as `@karmaniverous/smoz/serverless-plugin`) runs `smoz register` before package/deploy. New apps have it in `serverless.ts`.
 
 ## Windows TypeScript path issues
 
@@ -30,6 +30,16 @@ export const APP_ROOT_ABS = toPosixPath(
   fileURLToPath(new URL('..', import.meta.url)),
 );
 ```
+
+## A variable is missing in `smoz dev`
+
+A function only gets the variables a deploy assigns to it.
+
+- If the function needs it when deployed too, add the key to the app's `envKeys` or the function's `fnEnvKeys`.
+- If it only exists locally, such as the URL of a local database, list it in `plugins.smoz.localEnvKeys`.
+- If `dev` names it under `Not set, because the value isn't known locally`, set it in a dotenv file.
+
+See [Function environment](../cli.md#function-environment).
 
 ## `Could not load credentials from any providers` in `smoz dev`
 

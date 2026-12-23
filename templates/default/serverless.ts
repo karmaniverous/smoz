@@ -23,6 +23,9 @@ const config: AWS = {
     'serverless-domain-manager',
     'serverless-plugin-common-excludes',
     'serverless-offline',
+    // Runs `smoz register` before package and deploy, and gives each function
+    // its own environment under `smoz dev --local offline`.
+    '@karmaniverous/smoz/serverless-plugin',
   ],
   package: {
     individually: true,
