@@ -12,21 +12,11 @@ import {
 import type { ConsoleLogger } from '@/src/types/Loggable';
 
 import { buildDefaultPhases } from './defaultSteps';
+import { type HttpOptionLayers, resolveHttpOptions } from './options';
 import { selectHttpProfile } from './profile';
-import type {
-  ApiMiddleware,
-  AppHttpConfig,
-  FunctionHttpConfig,
-  HttpStackOptions,
-} from './types';
+import type { ApiMiddleware, FunctionHttpConfig } from './types';
 
 type M = ApiMiddleware;
-
-/** Shallow merge HttpStackOptions left→right. */
-const mergeOptions = (
-  a?: Partial<HttpStackOptions>,
-  b?: Partial<HttpStackOptions>,
-): HttpStackOptions => ({ ...(a ?? {}), ...(b ?? {}) });
 
 /**
  * Apply one layer's extend lists. `before` and `onError` steps are appended.
@@ -106,33 +96,18 @@ const enforceZod = (
  *   function sets no value for that key; `extend` and `transform` run in the
  *   `fnDefaults` layer (after `app.defaults`, before the profile).
  */
-export const computeHttpMiddleware = (args: {
-  functionName: string;
-  eventSchema?: z.ZodType | undefined;
-  responseSchema?: z.ZodType | undefined;
-  logger?: ConsoleLogger;
-  /**
-   * Base content type, below every other layer (e.g.
-   * `functionDefaults.contentType`). Built-in default `application/json`.
-   */
-  contentType?: string;
-  /**
-   * The function's own top-level `contentType`. Beats `app.defaults`,
-   * `fnDefaults` and the profile; only `fn.options.contentType` beats it.
-   */
-  fnContentType?: string;
-  app?: AppHttpConfig;
-  /** App-wide per-function default (`functionDefaults.http`). */
-  fnDefaults?: FunctionHttpConfig;
-  fn?: FunctionHttpConfig;
-}): MiddlewareObj<APIGatewayProxyEvent, Context> => {
+export const computeHttpMiddleware = (
+  args: HttpOptionLayers & {
+    eventSchema?: z.ZodType | undefined;
+    responseSchema?: z.ZodType | undefined;
+    logger?: ConsoleLogger;
+  },
+): MiddlewareObj<APIGatewayProxyEvent, Context> => {
   const {
     functionName,
     eventSchema,
     responseSchema,
     logger: maybeLogger,
-    contentType: maybeContentType,
-    fnContentType,
     app,
     fnDefaults,
   } = args;
@@ -145,29 +120,16 @@ export const computeHttpMiddleware = (args: {
   const defaultsExtend = fn.extend ? undefined : fnDefaults?.extend;
   const defaultsTransform = fn.transform ? undefined : fnDefaults?.transform;
 
-  const baseContentType = (
-    maybeContentType ?? 'application/json'
-  ).toLowerCase();
-  let effective: HttpStackOptions = {
-    contentType: baseContentType,
-    logger: maybeLogger ?? console,
-  };
-
   // Layer A: options (app.defaults → fnDefaults → profile → function)
-  effective = mergeOptions(effective, app?.defaults);
-  effective = mergeOptions(effective, fnDefaults?.options);
-  effective = mergeOptions(effective, profile);
-  if (fnContentType) effective = { ...effective, contentType: fnContentType };
-  effective = mergeOptions(effective, fn.options);
-
-  const contentType = (effective.contentType ?? baseContentType).toLowerCase();
-  const logger = effective.logger ?? console;
+  const options = resolveHttpOptions(args);
+  const { contentType } = options;
+  const logger = options.logger ?? maybeLogger ?? console;
 
   // Build default phases with resolved options
   let phases = buildDefaultPhases({
     contentType,
     logger,
-    opts: effective,
+    opts: { ...options, logger },
     eventSchema,
     responseSchema,
   });
