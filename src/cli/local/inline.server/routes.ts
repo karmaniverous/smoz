@@ -2,11 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import type {
-  APIGatewayProxyEvent,
-  APIGatewayProxyResult,
-  Context,
-} from 'aws-lambda';
+import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 
 import { inferContextFromPath } from '@/src/http/buildPath';
 import type { HttpContext } from '@/src/types/HttpContext';
@@ -26,11 +22,16 @@ export type Route = {
   handlerRef: string;
   /** HTTP security context */
   context: HttpContext;
-  handler: (
-    e: APIGatewayProxyEvent,
-    c: Context,
-  ) => Promise<APIGatewayProxyResult>;
+  handler: (e: APIGatewayProxyEvent) => Promise<APIGatewayProxyResult>;
 };
+
+/** Makes the handler of a function, which loads its module on first use. */
+export type CreateHandler = (fn: {
+  name: string;
+  /** File URL of the handler module. */
+  moduleUrl: string;
+  exportName: string;
+}) => Route['handler'];
 
 export const splitPattern = (p: string): Segment[] =>
   p
@@ -67,10 +68,11 @@ const handlerOf = (def: FunctionDef): string | undefined => {
  * Container image functions are served from `image.command[0]` when it names
  * a handler module in the project; otherwise they are skipped with a notice.
  */
-export const loadHandlers = async (
+export const buildRoutes = (
   root: string,
-  app: AppLike,
-): Promise<Route[]> => {
+  app: Pick<AppLike, 'buildAllServerlessFunctions'>,
+  createHandler: CreateHandler,
+): Route[] => {
   const fns = app.buildAllServerlessFunctions() as Record<
     string,
     { handler?: unknown; events?: unknown }
@@ -101,24 +103,20 @@ export const loadHandlers = async (
     })();
 
     // Resolve TS source module; dev runs via tsx so TS imports are OK
-    const candidates = [
-      path.resolve(root, `${moduleRel}.ts`),
-      path.resolve(root, `${moduleRel}.mts`),
-      path.resolve(root, `${moduleRel}.js`),
-      path.resolve(root, `${moduleRel}.mjs`),
-    ];
+    const modulePath = path.resolve(root, `${moduleRel}.ts`);
     // A custom image command may not name a module in the project.
-    if (isImage && !existsSync(candidates[0]!)) {
+    if (isImage && !existsSync(modulePath)) {
       console.warn(
         `[inline] Skipping "${name}": image.command "${handlerRef}" is not a handler module in this project.`,
       );
       continue;
     }
-    // Always try the first candidate (TS is expected in authoring).
-    const modUrl = pathToFileURL(candidates[0]!).href;
-    const mod = (await import(modUrl)) as Record<string, unknown>;
-    const handler = mod[exportName];
-    if (typeof handler !== 'function') continue;
+    // One per function: its routes share it.
+    const handler = createHandler({
+      name,
+      moduleUrl: pathToFileURL(modulePath).href,
+      exportName,
+    });
 
     for (const evt of def.events) {
       const httpEvt = evt.http;
@@ -134,7 +132,7 @@ export const loadHandlers = async (
         segs: splitPattern(pattern),
         handlerRef: `${moduleRel}.${exportName}`,
         context,
-        handler: handler as Route['handler'],
+        handler,
       });
     }
   }

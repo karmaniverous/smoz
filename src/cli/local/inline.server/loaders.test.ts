@@ -5,7 +5,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_BINARY_MEDIA_TYPES } from './binaryMediaTypes';
-import { loadApp, loadBinaryMediaTypes, loadRegisters } from './loaders';
+import {
+  binaryMediaTypesFrom,
+  loadApp,
+  loadRegisters,
+  loadServerlessConfig,
+} from './loaders';
 
 const dirs: string[] = [];
 
@@ -75,7 +80,10 @@ describe('loadApp', () => {
   });
 });
 
-describe('loadBinaryMediaTypes', () => {
+describe('loadServerlessConfig and binaryMediaTypesFrom', () => {
+  const loadBinaryMediaTypes = async (root: string) =>
+    binaryMediaTypesFrom(await loadServerlessConfig(root));
+
   it("reads the app's serverless.ts provider.apiGateway.binaryMediaTypes", async () => {
     const root = project(
       "export default { provider: { apiGateway: { binaryMediaTypes: ['image/*', 'multipart/form-data'] } } };\n",
@@ -90,6 +98,11 @@ describe('loadBinaryMediaTypes', () => {
       "export default Promise.resolve({ provider: { apiGateway: { binaryMediaTypes: ['image/png'] } } });\n",
     );
     expect((await loadBinaryMediaTypes(root)).types).toEqual(['image/png']);
+  });
+
+  it('reads a serverless.ts without a default export as an empty config', async () => {
+    const root = project('export const other = 1;\n');
+    expect(await loadServerlessConfig(root)).toEqual({ config: {} });
   });
 
   it('applies none when serverless.ts sets none, as API Gateway does', async () => {

@@ -1,20 +1,21 @@
-/* REQUIREMENTS ADDRESSED
- * - Provide a lightweight Serverless Framework plugin that ensures registers are fresh
- *   by running `smoz register` before package/deploy.
- * - Keep it simple: spawn Node to run the packaged CJS CLI, inherit stdio, and fail fast.
+/**
+ * Serverless Framework plugin (`@karmaniverous/smoz/serverless-plugin`).
  *
- * Notes:
- * - This file is bundled to dist/cjs/serverless-plugin.js and exported via the "./serverless-plugin" subpath.
- * - Serverless v4 loads CJS plugins via `require`; exporting a default class allows
- *   rollup to wrap it for CJS while preserving the ESM entry for completeness.
+ * - Before package and deploy, runs `smoz register` with the packaged CLI in a
+ *   child process, so that the registers are fresh. Fails when it fails.
+ * - Before serverless-offline starts under `smoz dev`, gives each function its
+ *   own environment (see offlineEnv.ts).
+ *
+ * @module
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
+import { applyOfflineEnv, type OfflineService } from './offlineEnv';
+
 const runRegister = (): void => {
-  // Resolve the packaged CLI entry relative to the compiled CJS plugin:
-  // dist/cjs/serverless-plugin.js -> ../cli/index.cjs
-  const cliPath = path.resolve(__dirname, '../cli/index.cjs');
+  // From the built plugin: dist/mjs/serverless-plugin.js -> dist/cli/index.mjs
+  const cliPath = path.resolve(import.meta.dirname, '../cli/index.mjs');
   const res = spawnSync(process.execPath, [cliPath, 'register'], {
     stdio: 'inherit',
     shell: false,
@@ -25,15 +26,23 @@ const runRegister = (): void => {
     throw new Error(`smoz register failed (exit code ${code})`);
 };
 
-// Minimal Serverless v4 plugin: register hooks that run before package/deploy.
-// Serverless constructs plugins with (serverless, options); this plugin needs
-// neither, so the constructor takes no parameters.
-export default class SmozRegisterPlugin {
-  hooks: Record<string, () => void> = {
-    // Package lifecycle
-    'before:package:initialize': runRegister,
-    // Deploy lifecycles where functions/artifacts can be (re)built
-    'before:deploy:function:initialize': runRegister,
-    'before:deploy:deploy': runRegister,
-  };
+/** The plugin class Serverless constructs. */
+export default class SmozPlugin {
+  /** Lifecycle hooks, by Serverless event name. */
+  hooks: Record<string, () => void>;
+
+  /** @param serverless - the Serverless instance, with the loaded service */
+  constructor(serverless: { service: OfflineService }) {
+    this.hooks = {
+      // Package lifecycle
+      'before:package:initialize': runRegister,
+      // Deploy lifecycles where functions/artifacts can be (re)built
+      'before:deploy:function:initialize': runRegister,
+      'before:deploy:deploy': runRegister,
+      // Variables are resolved, and serverless-offline hasn't read them yet.
+      'before:offline:start:init': () => {
+        applyOfflineEnv(serverless.service);
+      },
+    };
+  }
 }

@@ -169,9 +169,38 @@ Notes:
 - Inline backend maps Node HTTP → API Gateway v1 event → wrapped handler → response. It prints a route table and the selected port at startup. Request bodies whose Content-Type matches `provider.apiGateway.binaryMediaTypes` in `serverless.ts` arrive base64-encoded with `isBase64Encoded: true`, as API Gateway sends them; other bodies arrive as UTF-8 text. Response bodies a handler returns with `isBase64Encoded: true` are decoded to bytes. The list is read once at startup, and the startup output prints it: restart after changing it. Without a loadable `serverless.ts`, dev uses a fallback list (see [Multipart form data](./middleware.md#multipart-form-data-opt-in)).
 - Offline backend runs `serverless offline` in a child process, using the project's installed `serverless` (found like Prettier in [openapi](#openapi), including a copy hoisted to a workspace root, and looked up again on each restart) or else the one on PATH; when the route surface changes (register writes), the child is restarted automatically.
 - The loop watches `lambda.ts`, `openapi.ts` and `serverless.ts` under `app/functions`. Adding, changing or removing one re-runs the tasks. The inline backend then restarts if `register` wrote a file or `openapi.json` changed; the offline backend, only if `register` wrote. Other edits, such as to `handler.ts`, don't restart the inline backend: restart `dev` to load them.
-- The loop seeds basic env (e.g., `STAGE`) and prints “Updated” vs “No changes” per task run; bursts are debounced.
-- Env seeding:
-  - The dev loop loads `app/config/app.config.ts` with your project's `tsx` and seeds `process.env` for keys declared in your app’s `global.envKeys` and `stage.envKeys`, using the values in `app.stages`: the selected stage's, else the global ones. Existing `process.env` entries are not overridden. If the config can't be loaded, `dev` prints a warning and sets only `STAGE`. This matches the provider-level env of a deploy. A function's own `fnEnvKeys` aren't seeded: set those yourself, for example in a dotenv file.
+- The loop prints “Updated” vs “No changes” per task run; bursts are debounced.
+- The inline backend runs each function in a worker thread of its own, which starts on the function's first request, like a cold start. A module that fails to load, an uncaught error or `process.exit` fails that function's open requests with a 500, and its next request starts it again.
+
+### Function environment
+
+In dev, a function's `process.env` holds what a deploy assigns to it: the `environment` in `serverless.ts` (the app's `envKeys`), and its own (`fnEnvKeys`), with the values of the selected stage. A value there beats one in your shell or dotenv files. No other variable of yours reaches the function, and it can't see or change another function's.
+
+What it gets besides:
+
+- AWS credentials, profile, region and endpoint variables, which Lambda provides through the function's role.
+- With the inline backend, a few system variables such as `PATH`, `HOME` and `TMPDIR`. serverless-offline instead sets the variables Lambda does, and passes on every `AWS_*` variable.
+- The local variables you list in `plugins.smoz.localEnvKeys` in `getdotenv.config.json`, for values that only exist locally. Set the values in your shell or a dotenv file:
+
+  ```json
+  { "plugins": { "smoz": { "localEnvKeys": ["DB_URL"] } } }
+  ```
+
+A value that is only known once deployed, such as `{ Ref: 'MyQueue' }`, has none in dev. Set the variable in a dotenv file to give it one: that is used only where the deployed value isn't known. Otherwise the variable stays unset, and `dev` names it at startup. The inline backend resolves `${param:…}`, `${env:…}`, `${self:…}`, `${opt:stage}`, `${sls:stage}` and `${aws:region}`, with fallbacks; other Serverless variables, such as `${ssm:…}`, count as not known.
+
+A `TZ` variable doesn't change a function's dates in dev, because Node has one time zone for the whole process. Lambda runs in UTC: start `dev` with `TZ=UTC` in your shell to match it.
+
+Code that only makes sense in Lambda can check [where it runs](./recipes/per-function-env.md#local-or-deployed).
+
+The offline backend needs smoz's Serverless plugin for this, which new apps have. In an older app, add it to `serverless.ts` (`dev` warns when it is missing):
+
+```ts
+plugins: ['serverless-offline', '@karmaniverous/smoz/serverless-plugin'],
+```
+
+- The plugin also runs `smoz register` before `package` and `deploy`.
+- It turns off serverless-offline's `localEnvironment` and `useInProcess`, which would let your whole environment reach every function. Use `localEnvKeys` instead of the first.
+- serverless-offline starts Node with a function's `NODE_OPTIONS`. If that names a file that only exists in Lambda, such as a layer's, the function fails to start. The inline backend sets `NODE_OPTIONS` and `NODE_PATH` only after the function has loaded, so Node doesn't act on them.
 
 ### AWS session
 
@@ -187,7 +216,7 @@ The session needs the AWS CLI v2 and is established once, when `dev` starts (not
 `dev` still starts without AWS. By default (`auto`), it only adds what is missing:
 
 - With `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` already set (CI, or inside `aws -c`), or `AWS_PROFILE` set (in your shell or dotenv files), it leaves those in charge and asks for nothing. `AWS_LOCAL_PROFILE` is different: AWS SDKs ignore it, so `dev` turns it into a session.
-- An `AWS_REGION` already set, also by [env seeding](#dev), stays. Otherwise the region comes from the `aws` plugin.
+- An `AWS_REGION` already set stays. Otherwise the region comes from the `aws` plugin.
 - Without an `aws` plugin, a profile or credentials, it leaves the environment as it was. `--verbose` says so.
 - If an SSO login fails, it prints a warning and starts anyway. `aws sso login` only runs when `plugins.aws.loginOnDemand` is on, in an interactive terminal.
 

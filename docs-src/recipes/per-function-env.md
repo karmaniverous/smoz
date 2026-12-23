@@ -24,3 +24,26 @@ At build time:
 
 - Provider `environment` contains globally exposed keys from the app config.
 - Per‑function `environment` contains only the additional keys you list here, excluding anything already globally exposed.
+
+`smoz dev` gives each function the same variables, with the selected stage's values, and no others of yours. See [Function environment](../cli.md#function-environment), also for variables that only exist locally.
+
+## Local or deployed?
+
+`options.runtime` tells a handler where it runs: `'lambda'` when deployed, else `'local'` (`smoz dev` and unit tests). Use it for a value that only makes sense in Lambda:
+
+```ts
+export const handler = fn.handler(async (event, context, { env, runtime }) => {
+  const fontDir = runtime === 'lambda' ? env.FONT_DIR : './assets/fonts';
+  // ...
+});
+```
+
+Code outside a handler, such as a logger module, calls `getRuntime()` for the same value:
+
+```ts
+import { getRuntime } from '@karmaniverous/smoz';
+
+export const pretty = getRuntime() === 'local';
+```
+
+Don't use it to choose a param or variable in `app.config.ts` or `serverless.ts`: a deploy reads those on the deploying machine, where it is `'local'`.

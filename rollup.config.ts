@@ -141,17 +141,21 @@ export const buildTypes = (dest: string): RollupOptions => ({
   },
 });
 /**
- * Inline server build (ESM only).
- * - Output: dist/mjs/cli/inline-server.js
+ * Inline server build (ESM only): the server, and the worker thread it runs each
+ * function in, which it finds beside itself.
+ * - Output: dist/mjs/cli/inline-server.js and inline-worker.js
  * - Externalization: reuse commonInputOptions to keep built-ins/deps external.
  */
 export const buildInlineServer = (
   dest: string,
   tsconfigPath?: string,
 ): RollupOptions => ({
-  input: 'src/cli/local/inline.server/index.ts',
+  input: {
+    'inline-server': 'src/cli/local/inline.server/index.ts',
+    'inline-worker': 'src/cli/local/inline.server/worker.ts',
+  },
   output: {
-    file: `${dest}/mjs/cli/inline-server.js`,
+    dir: `${dest}/mjs/cli`,
     format: 'esm',
     sourcemap: false,
   },

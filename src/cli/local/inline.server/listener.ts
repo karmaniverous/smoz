@@ -1,22 +1,8 @@
 import type http from 'node:http';
 import { URL } from 'node:url';
 
-import type { Context } from 'aws-lambda';
-
-import { StubLambdaContext } from '@/src/runtime/lambdaContext';
-
 import { match, toEvent, writeResult } from './http';
 import type { Route } from './routes';
-
-/** Lambda context stub passed to every inline handler. */
-const lambdaContext = (): Context =>
-  new StubLambdaContext({
-    awsRequestId: String(Date.now()),
-    functionName: 'inline',
-    invokedFunctionArn: 'arn:inline',
-    memoryLimitInMB: '256',
-    remainingTimeInMillis: 30000,
-  });
 
 /** Write a JSON error response. */
 const sendError = (
@@ -59,7 +45,7 @@ export const createListener =
         }
         const { params } = match(route.segs, url.pathname);
         const evt = await toEvent(req, route, params, binaryMediaTypes);
-        writeResult(res, await route.handler(evt, lambdaContext()));
+        writeResult(res, await route.handler(evt));
       } catch (e) {
         sendError(res, 500, (e as Error).message);
       }

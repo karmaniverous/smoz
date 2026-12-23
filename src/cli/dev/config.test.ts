@@ -1,5 +1,5 @@
 /* REQUIREMENTS ADDRESSED (TEST)
-- `plugins.smoz` (stage, aws) is read from the project's
+- `plugins.smoz` (stage, aws, localEnvKeys) is read from the project's
   getdotenv.config.json when smoz's commands are not a mounted plugin.
 - `smoz dev` stage precedence: --stage, plugins.smoz.stage, STAGE, dev.
 */
@@ -33,9 +33,10 @@ describe('readProjectSmozConfig', () => {
     expect(readProjectSmozConfig(root)).toEqual({});
   });
 
-  it('reads stage and aws, and ignores other keys', () => {
-    write({ plugins: { smoz: { stage: 'qa', aws: 'never', other: 1 } } });
-    expect(readProjectSmozConfig(root)).toEqual({ stage: 'qa', aws: 'never' });
+  it('reads its own keys, and ignores others', () => {
+    const smoz = { stage: 'qa', aws: 'never', localEnvKeys: ['DB_URL'] };
+    write({ plugins: { smoz: { ...smoz, other: 1 } } });
+    expect(readProjectSmozConfig(root)).toEqual(smoz);
   });
 
   it('names the file and the key of an invalid value', () => {
@@ -49,6 +50,7 @@ describe('readProjectSmozConfig', () => {
 describe('resolveStage', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it.each([
@@ -57,7 +59,12 @@ describe('resolveStage', () => {
     [undefined, ' ', 'env', 'env'],
     [undefined, undefined, undefined, 'dev'],
   ])('--stage %s, config %s, STAGE %s: %s', (cli, config, env, expected) => {
+    const log = vi.spyOn(console, 'log').mockReturnValue(undefined);
     vi.stubEnv('STAGE', env);
+    expect(resolveStage(cli, config, true)).toBe(expected);
+    // Verbose names the source.
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(expected));
     expect(resolveStage(cli, config, false)).toBe(expected);
+    expect(log).toHaveBeenCalledTimes(1);
   });
 });

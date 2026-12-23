@@ -113,7 +113,8 @@ npx smoz dev -p 3000
     so ([Validation and the handler event](./recipes/validation.md)).
   - Typed env: `options.env` is typed as exactly the keys the function
     receives. List per‑function extras via `fnEnvKeys`; the app supplies
-    provider‑level env from global/stage keys.
+    provider‑level env from global/stage keys. `smoz dev` gives a function the
+    same variables, and `options.runtime` tells it where it runs.
 - A stack that feels right:
   - Robust defaults + opt‑in customization via profiles, options, extend,
     and transforms (`insertAfter('shape', ...)`, `replaceStep`, etc.).

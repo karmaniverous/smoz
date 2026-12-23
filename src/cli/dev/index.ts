@@ -4,7 +4,7 @@ import { launchOffline, type OfflineRunner } from '../local/offline';
 import { runOpenapi } from '../openapi';
 import { runRegister } from '../register';
 import type { DevAwsSession } from './aws';
-import { resolveStage, seedEnvForStage } from './env';
+import { resolveStage, seedStage } from './env';
 import { launchInline } from './inline';
 import { watchFunctions } from './watch';
 export { resolveTsxCommand } from './inline';
@@ -21,6 +21,8 @@ export const runDev = async (
     /** `plugins.smoz.stage`: used when `stage` is unset. */
     configStage?: string;
     port?: number;
+    /** `plugins.smoz.localEnvKeys`: names passed on to every function. */
+    localEnvKeys?: readonly string[];
     verbose?: boolean;
     /** AWS session for the local backend (none when omitted). */
     aws?: DevAwsSession;
@@ -28,11 +30,11 @@ export const runDev = async (
 ): Promise<void> => {
   const verbose = !!opts.verbose;
   const stage = resolveStage(opts.stage, opts.configStage, verbose);
-  // Seed env with concrete values for the selected stage.
-  await seedEnvForStage(root, stage, verbose);
+  seedStage(stage, verbose);
   const modeInitial: LocalMode = opts.local;
   const mode: LocalMode = modeInitial;
   const port = typeof opts.port === 'number' ? opts.port : 0;
+  const localEnvKeys = opts.localEnvKeys ?? [];
 
   if (verbose) {
     console.log(
@@ -44,9 +46,8 @@ export const runDev = async (
     );
   }
 
-  // Only the local backend needs AWS. After env seeding, so that the session's
-  // AWS_* entries win; before the pre-flight tasks, so that they see the same
-  // environment as later runs.
+  // Only the local backend needs AWS. Before the pre-flight tasks, so that they
+  // see the same environment as later runs.
   if (mode) await opts.aws?.establish();
 
   /** Run the enabled tasks. A failure is logged, and dev goes on. */
@@ -133,10 +134,20 @@ export const runDev = async (
 
   // Local serving
   if (mode === 'offline') {
-    offline = await launchOffline(root, { stage, port, verbose });
+    offline = await launchOffline(root, {
+      stage,
+      port,
+      localEnvKeys,
+      verbose,
+    });
   } else if (mode === 'inline') {
     // Hard error on failure; no fallback to offline.
-    inlineChild = await launchInline(root, { stage, port, verbose });
+    inlineChild = await launchInline(root, {
+      stage,
+      port,
+      localEnvKeys,
+      verbose,
+    });
   }
 
   if (verbose)

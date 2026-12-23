@@ -5,16 +5,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const { spawnSync } = vi.hoisted(() => ({ spawnSync: vi.fn() }));
 vi.mock('node:child_process', () => ({ spawnSync }));
 
-import SmozRegisterPlugin from '@/src/serverless/plugin';
+import { LOCAL_ENV_KEYS_VAR } from '@/src/serverless/functionEnv';
+import type { OfflineService } from '@/src/serverless/offlineEnv';
+import SmozPlugin from '@/src/serverless/plugin';
 
-const hookNames = [
+const registerHooks = [
   'before:package:initialize',
   'before:deploy:function:initialize',
   'before:deploy:deploy',
 ] as const;
 
-const runHook = (name: (typeof hookNames)[number]): void => {
-  const hook = new SmozRegisterPlugin().hooks[name];
+const offlineHook = 'before:offline:start:init';
+
+const runHook = (
+  name: (typeof registerHooks)[number] | typeof offlineHook,
+  service: OfflineService = { provider: {} },
+): void => {
+  const hook = new SmozPlugin({ service }).hooks[name];
   if (!hook) throw new Error(`missing hook ${name}`);
   hook();
 };
@@ -25,18 +32,20 @@ describe('serverless/plugin', () => {
   });
 
   it('registers expected hooks', () => {
-    const { hooks } = new SmozRegisterPlugin();
-    expect(Object.keys(hooks).sort()).toEqual([...hookNames].sort());
+    const { hooks } = new SmozPlugin({ service: { provider: {} } });
+    expect(Object.keys(hooks).sort()).toEqual(
+      [...registerHooks, offlineHook].sort(),
+    );
   });
 
-  it.each(hookNames)(
+  it.each(registerHooks)(
     '%s runs `smoz register` with the packaged CLI',
     (name) => {
       spawnSync.mockReturnValue({ status: 0 });
       runHook(name);
       expect(spawnSync).toHaveBeenCalledWith(
         process.execPath,
-        [path.resolve(__dirname, '../cli/index.cjs'), 'register'],
+        [path.resolve(__dirname, '../cli/index.mjs'), 'register'],
         { stdio: 'inherit', shell: false },
       );
     },
@@ -54,5 +63,22 @@ describe('serverless/plugin', () => {
     expect(() => {
       runHook('before:deploy:deploy');
     }).toThrow('smoz register failed (exit code unknown)');
+  });
+
+  it(`${offlineHook} sets each function's environment, without registering (#58)`, () => {
+    vi.stubEnv(LOCAL_ENV_KEYS_VAR, '[]');
+    try {
+      const service: OfflineService = {
+        provider: { environment: { A: '1' } },
+        functions: { fn: { environment: { B: 2 } } },
+      };
+      runHook(offlineHook, service);
+      expect(service.functions).toEqual({
+        fn: { environment: { A: '1', B: '2' } },
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(spawnSync).not.toHaveBeenCalled();
   });
 });

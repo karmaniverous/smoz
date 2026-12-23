@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { pathCommand } from '@/src/cli/util/command';
+import { readLocalEnvKeys } from '@/src/serverless/functionEnv';
 
 // Mock child_process before importing the module under test (PATH probe).
 vi.mock('node:child_process', () => ({
@@ -79,6 +80,7 @@ describe('dev.inline: launchInline', () => {
       const child = await launchInline(process.cwd(), {
         stage: 'dev',
         port: 0,
+        localEnvKeys: ['DB_URL'],
         verbose: false,
       });
       vi.stubEnv('AWS_ACCESS_KEY_ID', 'second');
@@ -87,8 +89,13 @@ describe('dev.inline: launchInline', () => {
       vi.unstubAllEnvs();
     }
     const envs = spawnMock.mock.calls.map(
-      (c) => (c[2] as { env: NodeJS.ProcessEnv }).env.AWS_ACCESS_KEY_ID,
+      (c) => (c[2] as { env: NodeJS.ProcessEnv }).env,
     );
-    expect(envs).toEqual(['first', 'second']);
+    expect(envs.map((env) => env.AWS_ACCESS_KEY_ID)).toEqual([
+      'first',
+      'second',
+    ]);
+    // The server learns the names this way (#58).
+    expect(envs.map(readLocalEnvKeys)).toEqual([['DB_URL'], ['DB_URL']]);
   });
 });

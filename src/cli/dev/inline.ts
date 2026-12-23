@@ -11,6 +11,7 @@ import {
   pathCommand,
   type SpawnSpec,
 } from '@/src/cli/util/command';
+import { LOCAL_ENV_KEYS_VAR } from '@/src/serverless/functionEnv';
 
 /**
  * Command running `tsEntry` with tsx: the project's tsx CLI under the
@@ -55,7 +56,12 @@ export const resolveInlineEntry = (
 
 export const launchInline = async (
   root: string,
-  opts: { stage: string; port: number; verbose: boolean },
+  opts: {
+    stage: string;
+    port: number;
+    localEnvKeys: readonly string[];
+    verbose: boolean;
+  },
 ) => {
   // Resolve the installed smoz package root robustly (works from compiled CLI and tsx ESM):
   // Prefer __dirname when available (CJS), otherwise derive from import.meta.url (ESM).
@@ -76,6 +82,7 @@ export const launchInline = async (
         SMOZ_STAGE: opts.stage,
         SMOZ_PORT: String(opts.port),
         SMOZ_VERBOSE: opts.verbose ? '1' : '',
+        [LOCAL_ENV_KEYS_VAR]: JSON.stringify(opts.localEnvKeys),
       });
       return spawn(cmd, args, {
         cwd: root,

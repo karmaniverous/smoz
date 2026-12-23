@@ -67,9 +67,9 @@ describe('wrapHandler: GET happy path', () => {
       callerModuleUrl: import.meta.url,
       endpointsRootAbs: process.cwd().replace(/\\/g, '/'),
     });
-    const handler = fn.handler(async () => {
+    const handler = fn.handler(async (_event, _ctx, { runtime }) => {
       logger.debug('business invoked');
-      return { what: 'ok' };
+      return { what: runtime };
     });
 
     const event = createApiGatewayV1Event('GET', {
@@ -89,7 +89,8 @@ describe('wrapHandler: GET happy path', () => {
         ''
       ).toLowerCase(),
     ).toMatch(/application\/json/);
-    expect(JSON.parse(res.body)).toEqual({ what: 'ok' });
+    // Which also shows that a handler gets options.runtime (#58).
+    expect(JSON.parse(res.body)).toEqual({ what: 'local' });
   });
 });
 
