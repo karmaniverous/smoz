@@ -12,15 +12,13 @@ import {
 import { baseEnv } from './baseEnv';
 import type { AppLike } from './loaders';
 import {
+  resolveMap,
   resolveVariables,
   type ServerlessConfig,
   type VariableContext,
 } from './variables';
 
-type FunctionDefs = Record<
-  string,
-  { environment?: Record<string, unknown> } | undefined
->;
+type FunctionDefs = Record<string, { environment?: unknown } | undefined>;
 
 /** `functions` of a config, which Serverless also accepts as a list of maps. */
 const functionDefs = (functions: unknown): FunctionDefs =>
@@ -69,14 +67,22 @@ export const buildFunctionEnvs = ({
   const built = functionDefs(app.buildAllServerlessFunctions());
   for (const [name, def] of Object.entries(built)) {
     const own = (configured[name] ?? def)?.environment;
+    const maps = [shared, own].map((value) => ({
+      value,
+      map: resolveMap(value, ctx),
+    }));
     const result = buildFunctionEnv({
-      assigned: { ...shared, ...own },
+      assigned: { ...maps[0]?.map, ...maps[1]?.map },
       resolve,
       localEnvKeys,
       source,
     });
     envs[name] = { ...base, ...result.env };
-    missing[name] = result.missing;
+    missing[name] = [
+      ...result.missing,
+      // A whole map that isn't known, such as `${file(env.yml)}`.
+      ...maps.flatMap(({ value, map }) => (map ? [] : [String(value)])),
+    ];
   }
   const notice = describeMissing(missing);
   return { envs, ...(notice ? { notice } : {}) };

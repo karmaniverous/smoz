@@ -68,4 +68,16 @@ describe('buildFunctionEnvs', () => {
       AWS_DEFAULT_REGION: 'shell',
     });
   });
+
+  it('reads an environment given as a variable, and names one it cannot', () => {
+    const config = {
+      provider: { environment: '${self:custom.env}' },
+      custom: { env: { NAME: '${param:NAME}' } },
+      functions: { a: { environment: '${file(env.yml)}' } },
+      stages,
+    };
+    const { envs, notice } = build(config);
+    expect(envs).toEqual({ a: { NAME: 'svc' }, b: { NAME: 'svc' } });
+    expect(notice).toContain('${file(env.yml)} (a)');
+  });
 });
