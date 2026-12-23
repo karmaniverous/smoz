@@ -12,7 +12,9 @@ export type Runtime = 'local' | 'lambda';
  * Tell whether the code runs in AWS Lambda.
  *
  * A handler gets the same value as `options.runtime`. Call this from code that
- * runs before any handler, such as a logger module or `app.config.ts`.
+ * runs before any handler, such as a logger module. Don't use it to choose a
+ * value in `app.config.ts` or `serverless.ts`: a deploy reads those on the
+ * deploying machine, where this is `'local'`.
  *
  * Lambda reserves `AWS_LAMBDA_FUNCTION_NAME`, so only an emulator can set it
  * elsewhere: serverless-offline and `sam local` do, and also set a variable of

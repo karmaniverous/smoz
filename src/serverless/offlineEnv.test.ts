@@ -18,7 +18,13 @@ const service = (): OfflineService => ({
     a: { environment: { OWN: 1, STAGE: 'own' } },
     b: {},
   },
-  custom: { 'serverless-offline': { localEnvironment: true, httpPort: 1 } },
+  custom: {
+    'serverless-offline': {
+      localEnvironment: true,
+      useInProcess: true,
+      httpPort: 1,
+    },
+  },
 });
 
 describe('applyOfflineEnv', () => {
@@ -54,14 +60,25 @@ describe('applyOfflineEnv', () => {
         b: { environment: { STAGE: 'dev', DB_URL: 'http://localhost' } },
       },
       custom: {
-        'serverless-offline': { localEnvironment: false, httpPort: 1 },
+        'serverless-offline': {
+          localEnvironment: false,
+          useInProcess: false,
+          httpPort: 1,
+        },
       },
     });
     expect(printed()).toEqual([
       expect.stringContaining('localEnvironment'),
+      expect.stringContaining('useInProcess'),
       expect.stringContaining('QUEUE (every function)'),
       OFFLINE_ENV_READY,
     ]);
+  });
+
+  it('says nothing about options that are off', () => {
+    const custom = { 'serverless-offline': { useInProcess: false } };
+    applyOfflineEnv({ provider: {}, custom }, { [LOCAL_ENV_KEYS_VAR]: '[]' });
+    expect(printed()).toEqual([OFFLINE_ENV_READY]);
   });
 
   it('reads process.env by default, and accepts a service without functions', () => {

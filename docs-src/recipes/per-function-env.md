@@ -45,3 +45,5 @@ import { getRuntime } from '@karmaniverous/smoz';
 
 export const pretty = getRuntime() === 'local';
 ```
+
+Don't use it to choose a param or variable in `app.config.ts` or `serverless.ts`: a deploy reads those on the deploying machine, where it is `'local'`.

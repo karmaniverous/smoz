@@ -186,7 +186,9 @@ What it gets besides:
   { "plugins": { "smoz": { "localEnvKeys": ["DB_URL"] } } }
   ```
 
-A value that is only known once deployed, such as `{ Ref: 'MyQueue' }`, has none in dev. Set the variable in a dotenv file to give it one: that is used only where the deployed value isn't known. Otherwise the variable stays unset, and `dev` names it at startup. The inline backend resolves `${param:…}`, `${env:…}`, `${self:…}`, `${opt:stage}`, `${sls:stage}` and `${aws:region}`; other Serverless variables, such as `${ssm:…}`, count as not known.
+A value that is only known once deployed, such as `{ Ref: 'MyQueue' }`, has none in dev. Set the variable in a dotenv file to give it one: that is used only where the deployed value isn't known. Otherwise the variable stays unset, and `dev` names it at startup. The inline backend resolves `${param:…}`, `${env:…}`, `${self:…}`, `${opt:stage}`, `${sls:stage}` and `${aws:region}`, with fallbacks; other Serverless variables, such as `${ssm:…}`, count as not known.
+
+A `TZ` variable doesn't change dates with the inline backend, because Node has one time zone for the whole process. Lambda runs in UTC: start `dev` with `TZ=UTC` in your shell to match it.
 
 Code that only makes sense in Lambda can check [where it runs](./recipes/per-function-env.md#local-or-deployed).
 
@@ -197,7 +199,7 @@ plugins: ['serverless-offline', '@karmaniverous/smoz/serverless-plugin'],
 ```
 
 - The plugin also runs `smoz register` before `package` and `deploy`.
-- It turns off serverless-offline's `localEnvironment`, which would pass your whole environment to every function. Use `localEnvKeys` instead.
+- It turns off serverless-offline's `localEnvironment` and `useInProcess`, which would let your whole environment reach every function. Use `localEnvKeys` instead of the first.
 - serverless-offline starts Node with a function's `NODE_OPTIONS`. If that names a file that only exists in Lambda, such as a layer's, the function fails to start. The inline backend sets `NODE_OPTIONS` and `NODE_PATH` only after the function has loaded, so Node doesn't act on them.
 
 ### AWS session

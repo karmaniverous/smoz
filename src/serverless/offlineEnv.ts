@@ -21,6 +21,9 @@ export interface OfflineService {
 /** Printed once the environments are set, so that `smoz dev` knows they are. */
 export const OFFLINE_ENV_READY = '[smoz] function environments set';
 
+/** serverless-offline options that let the whole local environment in. */
+const LEAKY_OPTIONS = ['localEnvironment', 'useInProcess'] as const;
+
 /** Serverless has resolved its variables; what is still an object is CloudFormation's. */
 const resolveScalar = (value: unknown): string | undefined =>
   typeof value === 'string' ||
@@ -33,7 +36,8 @@ const resolveScalar = (value: unknown): string | undefined =>
  * Set every function's environment on `service`.
  *
  * serverless-offline's `localEnvironment` would add the whole local
- * environment, so it is turned off.
+ * environment, and `useInProcess` runs every function in one process, so both
+ * are turned off.
  *
  * @param service - the loaded service, changed in place
  * @param source - the local environment
@@ -61,11 +65,12 @@ export const applyOfflineEnv = (
   service.provider.environment = {};
 
   const offline = service.custom?.['serverless-offline'] as
-    { localEnvironment?: boolean } | undefined;
-  if (offline?.localEnvironment) {
-    offline.localEnvironment = false;
+    Partial<Record<(typeof LEAKY_OPTIONS)[number], boolean>> | undefined;
+  for (const option of LEAKY_OPTIONS) {
+    if (!offline?.[option]) continue;
+    offline[option] = false;
     console.warn(
-      "[smoz] Ignoring serverless-offline's localEnvironment: a function gets only its own variables. List local-only names in plugins.smoz.localEnvKeys.",
+      `[smoz] Ignoring serverless-offline's ${option}: a function gets only its own variables. List local-only names in plugins.smoz.localEnvKeys.`,
     );
   }
   const notice = describeMissing(missing);
