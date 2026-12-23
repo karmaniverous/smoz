@@ -48,6 +48,8 @@ Options resolve in this order, later layers winning:
 
 So a function's explicit `contentType` beats every default and the profile.
 
+`contentType` is the type of the **response**, at every layer. SMOZ sets it as the response's `Content-Type`, and it is the only type content negotiation offers: a request whose `Accept` header excludes it gets **406 Not Acceptable** before your handler runs. It says nothing about the request body, which the body parser options handle (`jsonBodyParser`, `multipartBodyParser`). If a function's content type resolves to `multipart/form-data` or `application/x-www-form-urlencoded`, SMOZ logs a warning when the function is defined, because clients that send `Accept: application/json` would get a 406.
+
 `extend` and `transform` run in the same layer order (`http.defaults`, `functionDefaults.http`, profile, function). With `extend.after`, each layer's steps run after the earlier layers' steps and before `shape`. `functionDefaults.http.extend`, `.transform` and `.replace` apply only to functions that set no value for that key.
 
 ```ts
@@ -90,6 +92,8 @@ export const fn = app.defineFunction({
   http: { profile: 'uploads' },
 });
 ```
+
+Don't also set `contentType: 'multipart/form-data'`. That is the response's type, so clients that accept only JSON would get a 406 (see [Customization surfaces](#customization-surfaces)).
 
 Deployed, API Gateway must pass upload bodies through as binary. List `multipart/form-data`, and any other binary types you accept (e.g. `image/*` for raw image bodies), in `provider.apiGateway.binaryMediaTypes` in `serverless.ts` (the template lists `multipart/form-data`):
 
