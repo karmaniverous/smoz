@@ -5,7 +5,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_BINARY_MEDIA_TYPES } from './binaryMediaTypes';
-import { loadApp, loadBinaryMediaTypes, loadRegisters } from './loaders';
+import {
+  binaryMediaTypesFrom,
+  loadApp,
+  loadRegisters,
+  loadServerlessConfig,
+} from './loaders';
 
 const dirs: string[] = [];
 
@@ -75,7 +80,10 @@ describe('loadApp', () => {
   });
 });
 
-describe('loadBinaryMediaTypes', () => {
+describe('loadServerlessConfig and binaryMediaTypesFrom', () => {
+  const loadBinaryMediaTypes = async (root: string) =>
+    binaryMediaTypesFrom(await loadServerlessConfig(root));
+
   it("reads the app's serverless.ts provider.apiGateway.binaryMediaTypes", async () => {
     const root = project(
       "export default { provider: { apiGateway: { binaryMediaTypes: ['image/*', 'multipart/form-data'] } } };\n",

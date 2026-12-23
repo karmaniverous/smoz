@@ -6,9 +6,13 @@ import {
   binaryMediaTypesOf,
   DEFAULT_BINARY_MEDIA_TYPES,
 } from './binaryMediaTypes';
+import type { ServerlessConfig, StageParams } from './variables';
 
 export type AppLike = {
   buildAllServerlessFunctions: () => Record<string, unknown>;
+  /** Provider-level environment: the app's global and stage `envKeys`. */
+  environment: Record<string, string>;
+  stages: StageParams;
 };
 
 /**
@@ -57,6 +61,31 @@ export const loadApp = async (root: string): Promise<AppLike> => {
   return app;
 };
 
+/** The project's `serverless.ts`, or why it isn't there. */
+export type LoadedServerlessConfig =
+  { config: ServerlessConfig } | { config?: undefined; problem: string };
+
+/**
+ * Load the project's `serverless.ts`. When it is missing or fails to load
+ * (with a warning naming the error), the inline server works without it.
+ */
+export const loadServerlessConfig = async (
+  root: string,
+): Promise<LoadedServerlessConfig> => {
+  const p = path.resolve(root, 'serverless.ts');
+  if (!existsSync(p)) return { problem: 'no serverless.ts' };
+  try {
+    const mod = (await import(pathToFileURL(p).href)) as { default?: unknown };
+    // Serverless accepts a Promise as the default export.
+    return { config: ((await mod.default) ?? {}) as ServerlessConfig };
+  } catch (e) {
+    console.warn(
+      `[inline] Could not load serverless.ts (${String(e)}); using default binaryMediaTypes, and only envKeys and fnEnvKeys for each function's environment.`,
+    );
+    return { problem: 'serverless.ts failed to load' };
+  }
+};
+
 /** Binary media types the inline server applies, and where they came from. */
 export type BinaryMediaTypes = {
   types: readonly string[];
@@ -65,31 +94,19 @@ export type BinaryMediaTypes = {
 };
 
 /**
- * Load `provider.apiGateway.binaryMediaTypes` from the project's
- * `serverless.ts`, so request bodies are encoded in dev as the deployed API
- * encodes them. Falls back to {@link DEFAULT_BINARY_MEDIA_TYPES} when the file
- * is missing or fails to load (with a warning naming the error).
+ * `provider.apiGateway.binaryMediaTypes` of the project's `serverless.ts`, so
+ * request bodies are encoded in dev as the deployed API encodes them. Without
+ * a loaded config, {@link DEFAULT_BINARY_MEDIA_TYPES}.
  */
-export const loadBinaryMediaTypes = async (
-  root: string,
-): Promise<BinaryMediaTypes> => {
-  const p = path.resolve(root, 'serverless.ts');
-  const fallback = (why: string): BinaryMediaTypes => ({
-    types: DEFAULT_BINARY_MEDIA_TYPES,
-    source: `defaults (${why})`,
-  });
-  if (!existsSync(p)) return fallback('no serverless.ts');
-  try {
-    const mod = (await import(pathToFileURL(p).href)) as { default?: unknown };
-    return {
-      // Serverless accepts a Promise as the default export.
-      types: binaryMediaTypesOf(await mod.default),
-      source: 'serverless.ts provider.apiGateway.binaryMediaTypes',
-    };
-  } catch (e) {
-    console.warn(
-      `[inline] Could not load serverless.ts to read binaryMediaTypes (${String(e)}); using defaults.`,
-    );
-    return fallback('serverless.ts failed to load');
-  }
-};
+export const binaryMediaTypesFrom = (
+  loaded: LoadedServerlessConfig,
+): BinaryMediaTypes =>
+  loaded.config
+    ? {
+        types: binaryMediaTypesOf(loaded.config),
+        source: 'serverless.ts provider.apiGateway.binaryMediaTypes',
+      }
+    : {
+        types: DEFAULT_BINARY_MEDIA_TYPES,
+        source: `defaults (${loaded.problem})`,
+      };

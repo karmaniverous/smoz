@@ -1,5 +1,5 @@
 /* REQUIREMENTS ADDRESSED (TEST)
-- #53: `smoz dev` establishes the AWS session after env seeding and before
+- #53: `smoz dev` establishes the AWS session after stage seeding and before
   the backend starts, only when it starts one, and refreshes it before each
   backend restart. Runs don't overlap, and no backend starts after a stop.
 - #55: a change re-runs the tasks and restarts the backend, also when the
@@ -49,7 +49,7 @@ vi.mock('./watch', () => ({
 }));
 vi.mock('./env', () => ({
   resolveStage: () => 'dev',
-  seedEnvForStage: step('seed'),
+  seedStage: step('seed'),
 }));
 vi.mock('../register', () => ({
   runRegister: () => {

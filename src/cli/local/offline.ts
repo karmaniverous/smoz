@@ -15,6 +15,8 @@ import {
   pathCommand,
   type SpawnSpec,
 } from '@/src/cli/util/command';
+import { LOCAL_ENV_KEYS_VAR } from '@/src/serverless/functionEnv';
+import { OFFLINE_ENV_READY } from '@/src/serverless/offlineEnv';
 
 export type OfflineRunner = {
   restart: () => Promise<void>;
@@ -23,6 +25,7 @@ export type OfflineRunner = {
 type LaunchOpts = {
   stage: string;
   port: number;
+  localEnvKeys: readonly string[];
   verbose: boolean;
 };
 
@@ -47,7 +50,7 @@ export const launchOffline = async (
         pathCommand('serverless', args);
   };
 
-  let child = await spawnOffline(root, makeCmd(), opts.verbose);
+  let child = await spawnOffline(root, makeCmd(), opts);
 
   const close = async (): Promise<void> =>
     new Promise<void>((resolve) => {
@@ -67,7 +70,7 @@ export const launchOffline = async (
 
   const restart = async (): Promise<void> => {
     await close();
-    child = await spawnOffline(root, makeCmd(), opts.verbose);
+    child = await spawnOffline(root, makeCmd(), opts);
   };
 
   return { restart, close };
@@ -76,10 +79,14 @@ export const launchOffline = async (
 const spawnOffline = async (
   root: string,
   cmd: SpawnSpec,
-  verbose: boolean,
+  { localEnvKeys, verbose }: LaunchOpts,
 ): Promise<ReturnType<typeof spawn>> => {
   // Normalize child environment via get-dotenv when available; safe fallback otherwise.
-  const baseEnv: NodeJS.ProcessEnv = { ...process.env };
+  const baseEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    // Read by smoz's Serverless plugin.
+    [LOCAL_ENV_KEYS_VAR]: JSON.stringify(localEnvKeys),
+  };
   const childEnv = buildSpawnEnv(baseEnv);
 
   // Optional diagnostics to verify the child sees sane temp-related envs
@@ -118,8 +125,17 @@ const spawnOffline = async (
       process.stdout.write(`[dev] offline: ${url}\n`);
     }
   };
+  let envReady = false;
+  let warned = false;
   const emitErr = (buf: Buffer) => {
     const text = buf.toString('utf8');
+    envReady ||= text.includes(OFFLINE_ENV_READY);
+    if (!envReady && !warned && text.includes('Server ready')) {
+      warned = true;
+      console.warn(
+        "[dev] smoz's Serverless plugin isn't loaded, so functions may not get the variables they get when deployed. Add '@karmaniverous/smoz/serverless-plugin' to plugins in serverless.ts.",
+      );
+    }
     process.stderr.write(prefix + text);
   };
   // With stdio: 'pipe', these streams are present

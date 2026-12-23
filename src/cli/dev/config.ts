@@ -19,6 +19,11 @@ export const smozPluginConfigSchema = z.object({
   stage: z.string().optional(),
   /** When `smoz dev` establishes the host's AWS session (default `auto`). */
   aws: z.enum(['auto', 'always', 'never']).optional(),
+  /**
+   * Names of local variables `smoz dev` passes on to every function although a
+   * deploy doesn't assign them, such as the URL of a local database.
+   */
+  localEnvKeys: z.array(z.string()).optional(),
 });
 
 /** The parsed `plugins.smoz` config. */

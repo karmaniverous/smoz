@@ -26,6 +26,8 @@ const spawn = vi.hoisted(() =>
 vi.mock('node:child_process', () => ({ spawn }));
 
 import { launchOffline } from '@/src/cli/local/offline';
+import { readLocalEnvKeys } from '@/src/serverless/functionEnv';
+import { OFFLINE_ENV_READY } from '@/src/serverless/offlineEnv';
 
 // Skipped if a serverless above the temp dir (e.g. ~/node_modules) would be found.
 const noAmbientServerless =
@@ -35,7 +37,12 @@ describe('cli/local/offline.launchOffline', () => {
   // An npm workspaces layout: the service is <repo>/packages/service.
   let repo: string;
   let service: string;
-  const opts = { stage: 'dev', port: 3000, verbose: false };
+  const opts = {
+    stage: 'dev',
+    port: 3000,
+    localEnvKeys: ['DB_URL'],
+    verbose: false,
+  };
   const offlineArgs = [
     'offline',
     'start',
@@ -131,6 +138,43 @@ describe('cli/local/offline.launchOffline', () => {
         process.execPath,
         [slsJs, ...offlineArgs],
       ]);
+    },
+  );
+
+  it("tells smoz's Serverless plugin the localEnvKeys (#58)", async () => {
+    await launchOffline(service, opts);
+    expect(spawn.mock.calls.map(([, , o]) => readLocalEnvKeys(o.env))).toEqual([
+      ['DB_URL'],
+    ]);
+  });
+
+  it.each([
+    ['warns once when', ['Server ready: a', 'Server ready: b'], 1],
+    ["doesn't warn unless", [OFFLINE_ENV_READY, 'Server ready: a'], 0],
+    [
+      "doesn't warn, in one chunk, unless",
+      [`${OFFLINE_ENV_READY}\nServer ready`],
+      0,
+    ],
+    ["doesn't warn before the server is ready if", ['starting'], 0],
+  ])(
+    "%s smoz's Serverless plugin is missing (#58)",
+    async (_, chunks, count) => {
+      const child = fakeChild();
+      spawn.mockReturnValue(child);
+      vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+      const warn = vi.spyOn(console, 'warn').mockReturnValue(undefined);
+      try {
+        await launchOffline(service, opts);
+        for (const chunk of chunks)
+          child.stderr.emit('data', Buffer.from(chunk));
+        const warnings = warn.mock.calls.map(([text]) => String(text));
+        expect(warnings).toHaveLength(count);
+        for (const text of warnings)
+          expect(text).toContain('@karmaniverous/smoz/serverless-plugin');
+      } finally {
+        vi.restoreAllMocks();
+      }
     },
   );
 });

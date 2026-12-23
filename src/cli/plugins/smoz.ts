@@ -161,6 +161,7 @@ export const setupSmozCommands = (
           ...(typeof opts.stage === 'string' ? { stage: opts.stage } : {}),
           ...(config.stage === undefined ? {} : { configStage: config.stage }),
           ...(typeof port === 'number' ? { port } : {}),
+          ...(config.localEnvKeys ? { localEnvKeys: config.localEnvKeys } : {}),
           verbose,
           aws: createDevAwsSession(cli, awsMode, verbose),
         });
