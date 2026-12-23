@@ -65,12 +65,13 @@ const lookUp = (term: string, ctx: VariableContext): unknown => {
   const address = term.slice(colon + 1);
   switch (term.slice(0, colon)) {
     case 'param':
-      return (
-        ctx.stages[ctx.stage]?.params?.[address] ??
-        ctx.config.params?.[ctx.stage]?.[address] ??
-        ctx.stages.default?.params?.[address] ??
-        ctx.config.params?.default?.[address]
-      );
+      // Spread, as Serverless does: a stage's null hides the default.
+      return {
+        ...ctx.config.params?.default,
+        ...ctx.stages.default?.params,
+        ...ctx.config.params?.[ctx.stage],
+        ...ctx.stages[ctx.stage]?.params,
+      }[address];
     case 'env':
       return ctx.source[address];
     case 'self':
@@ -92,49 +93,63 @@ const scalar = (value: unknown): string | undefined =>
     ? String(value)
     : undefined;
 
+/** Whether Serverless leaves a `${…}` as text, by what is inside it. */
+const isText = (inner: string): boolean =>
+  !/[:(]/.test(inner) || inner.startsWith('AWS::');
+
+/**
+ * Resolve every variable in a value, innermost first. A value that is one
+ * variable as a whole can become anything, such as a map.
+ */
+const resolveValue = (value: unknown, ctx: VariableContext): unknown => {
+  let current = value;
+  for (let step = 0; step < MAX_STEPS; step += 1) {
+    if (typeof current !== 'string') return current;
+    const found = INNERMOST.exec(current);
+    // A `${` left over is one that can't be read as a variable.
+    if (!found)
+      return current.includes('${')
+        ? undefined
+        : current.replaceAll(TEXT_DOLLAR, '$');
+    const [whole, inner = ''] = found;
+    const resolved = isText(inner)
+      ? `${TEXT_DOLLAR}{${inner}}`
+      : inner
+          .split(',')
+          .map((term) => lookUp(term.trim(), ctx))
+          .find((r) => r !== undefined && r !== null);
+    if (whole === current) {
+      current = resolved;
+      continue;
+    }
+    const text = scalar(resolved);
+    if (text === undefined) return undefined;
+    current =
+      current.slice(0, found.index) +
+      text +
+      current.slice(found.index + whole.length);
+  }
+  return undefined;
+};
+
 /**
  * Resolve an environment value of `serverless.ts`.
  *
- * As in Serverless, a `${…}` with neither a colon nor parentheses is plain text.
- *
  * Knows `param`, `env`, `self`, `opt:stage`, `sls:stage` and `aws:region`, with
  * comma-separated fallbacks. Anything else (`ssm`, `aws:accountId`, a
- * CloudFormation object) has no value locally.
+ * CloudFormation object) has no value locally. As in Serverless, a `${…}` with
+ * neither a colon nor parentheses is plain text.
  *
  * @returns the text, or `undefined` when a part of it can't be resolved
  */
 export const resolveVariables = (
   value: unknown,
   ctx: VariableContext,
-): string | undefined => {
-  let text = scalar(value);
-  for (let step = 0; text !== undefined && step < MAX_STEPS; step += 1) {
-    const found = INNERMOST.exec(text);
-    // A `${` left over is one that can't be read as a variable.
-    if (!found)
-      return text.includes('${')
-        ? undefined
-        : text.replaceAll(TEXT_DOLLAR, '$');
-    const inner = found[1] ?? '';
-    const resolved = /[:(]/.test(inner)
-      ? inner
-          .split(',')
-          .map((term) => scalar(lookUp(term.trim(), ctx)))
-          .find((r) => r !== undefined)
-      : `${TEXT_DOLLAR}{${inner}}`;
-    text =
-      resolved === undefined
-        ? undefined
-        : text.slice(0, found.index) +
-          resolved +
-          text.slice(found.index + found[0].length);
-  }
-  return undefined;
-};
+): string | undefined => scalar(resolveValue(value, ctx));
 
 /**
- * Resolve a map of `serverless.ts` that may be given as one variable, such as
- * `${self:custom.env}`.
+ * Resolve a map of `serverless.ts` that may be given as a variable, such as
+ * `${self:custom.env}`. The variables in its values stay.
  *
  * @returns the map, or `undefined` when the variable has no map locally
  */
@@ -142,10 +157,7 @@ export const resolveMap = (
   value: unknown,
   ctx: VariableContext,
 ): Record<string, unknown> | undefined => {
-  if (value === undefined || value === null) return {};
-  const found =
-    typeof value === 'string' ? INNERMOST.exec(value)?.[1] : undefined;
-  const map = found === undefined ? value : lookUp(found.trim(), ctx);
+  const map = resolveValue(value ?? {}, ctx);
   return typeof map === 'object' && map !== null
     ? (map as Record<string, unknown>)
     : undefined;

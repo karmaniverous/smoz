@@ -81,7 +81,13 @@ export const buildFunctionEnvs = ({
     missing[name] = [
       ...result.missing,
       // A whole map that isn't known, such as `${file(env.yml)}`.
-      ...maps.flatMap(({ value, map }) => (map ? [] : [String(value)])),
+      ...maps.flatMap(({ value, map }) =>
+        map
+          ? []
+          : [
+              `the variables in ${String(value)}; list these in plugins.smoz.localEnvKeys too`,
+            ],
+      ),
     ];
   }
   const notice = describeMissing(missing);

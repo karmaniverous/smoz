@@ -78,6 +78,6 @@ describe('buildFunctionEnvs', () => {
     };
     const { envs, notice } = build(config);
     expect(envs).toEqual({ a: { NAME: 'svc' }, b: { NAME: 'svc' } });
-    expect(notice).toContain('${file(env.yml)} (a)');
+    expect(notice).toContain('the variables in ${file(env.yml)}');
   });
 });

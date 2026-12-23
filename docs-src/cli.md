@@ -188,7 +188,7 @@ What it gets besides:
 
 A value that is only known once deployed, such as `{ Ref: 'MyQueue' }`, has none in dev. Set the variable in a dotenv file to give it one: that is used only where the deployed value isn't known. Otherwise the variable stays unset, and `dev` names it at startup. The inline backend resolves `${param:…}`, `${env:…}`, `${self:…}`, `${opt:stage}`, `${sls:stage}` and `${aws:region}`, with fallbacks; other Serverless variables, such as `${ssm:…}`, count as not known.
 
-A `TZ` variable doesn't change dates with the inline backend, because Node has one time zone for the whole process. Lambda runs in UTC: start `dev` with `TZ=UTC` in your shell to match it.
+A `TZ` variable doesn't change a function's dates in dev, because Node has one time zone for the whole process. Lambda runs in UTC: start `dev` with `TZ=UTC` in your shell to match it.
 
 Code that only makes sense in Lambda can check [where it runs](./recipes/per-function-env.md#local-or-deployed).
 
