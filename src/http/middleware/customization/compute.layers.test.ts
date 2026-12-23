@@ -1,7 +1,9 @@
 /* REQUIREMENTS ADDRESSED (TEST)
 - computeHttpMiddleware merges app, function-default and function layers in order.
 */
-import { describe, expect, it } from 'vitest';
+import middy from '@middy/core';
+import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import {
   type AppHttpConfig,
@@ -9,6 +11,7 @@ import {
   type FunctionHttpConfig,
 } from '@/src/http/middleware/httpStackCustomization';
 import type { HttpTransform } from '@/src/http/middleware/transformUtils';
+import { createApiGatewayV1Event, createLambdaContext } from '@/src/test/aws';
 import { run } from '@/src/test/computeHttp';
 
 describe('computeHttpMiddleware: merge order', () => {
@@ -222,5 +225,42 @@ describe('computeHttpMiddleware: fnDefaults layer', () => {
         fn: { replace: { stack: ownStack } },
       }),
     ).toBe(ownStack);
+  });
+});
+
+describe('computeHttpMiddleware: logger', () => {
+  const makeLogger = () => ({
+    debug: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    log: vi.fn(),
+  });
+  /** Log a failed response from the validation and the error handler steps. */
+  const failWith = async (app: AppHttpConfig, logger: Logger) => {
+    const http = computeHttpMiddleware({
+      functionName: 'testFn',
+      responseSchema: z.object({ ok: z.literal(true) }),
+      logger,
+      app,
+    });
+    await middy(async () => ({ ok: false })).use(http)(
+      createApiGatewayV1Event('GET'),
+      createLambdaContext(),
+    );
+  };
+  type Logger = ReturnType<typeof makeLogger>;
+
+  it('every step logs to the given logger when no option sets one', async () => {
+    const given = makeLogger();
+    await failWith({}, given);
+    expect(given.error).toHaveBeenCalledTimes(2);
+  });
+
+  it('the logger option beats the given logger in every step', async () => {
+    const given = makeLogger();
+    const option = makeLogger();
+    await failWith({ defaults: { logger: option } }, given);
+    expect(option.error).toHaveBeenCalledTimes(2);
+    expect(given.error).not.toHaveBeenCalled();
   });
 });

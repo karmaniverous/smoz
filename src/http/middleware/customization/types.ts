@@ -20,7 +20,12 @@ import type { ConsoleLogger } from '@/src/types/Loggable';
 export type { ApiMiddleware };
 
 export type HttpStackOptions = {
-  contentType?: string; // default 'application/json'
+  /**
+   * Response content type (default `application/json`), by default also the
+   * only type content negotiation offers. Not the request body's type: request parsing
+   * is `jsonBodyParser` and `multipartBodyParser`.
+   */
+  contentType?: string;
   logger?: ConsoleLogger;
   contentNegotiation?: Parameters<typeof httpContentNegotiation>[0];
   cors?: Parameters<typeof httpCors>[0];

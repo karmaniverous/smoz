@@ -21,7 +21,7 @@ import type {
 import { handlerFactory } from '@/src/core/handlerFactory';
 import { resolveFunctionOptions } from '@/src/core/resolveFunctionOptions';
 import type { ZodObj } from '@/src/core/types';
-import { selectHttpProfile } from '@/src/http/middleware/customization/profile';
+import { warnRequestContentType } from '@/src/http/middleware/customization/requestContentType';
 import type { AppHttpConfig } from '@/src/http/middleware/httpStackCustomization';
 import type { BaseOperation } from '@/src/openapi/types';
 import type { FunctionConfig } from '@/src/types/FunctionConfig';
@@ -66,10 +66,13 @@ export const createRegistry = <
     ) {
       const resolved = resolveFunctionOptions(options, deps);
       const key = resolved.functionName;
-      // Fail at definition time, not on the first request.
+      // Report HTTP option mistakes at definition time, not on the first
+      // request: throws on an unknown profile, warns on a form contentType.
       if (deps.httpEventTypeTokens.includes(resolved.eventType))
-        selectHttpProfile({
+        warnRequestContentType({
           functionName: key,
+          contentType: deps.functionDefaults?.contentType,
+          fnContentType: resolved.contentType,
           app: deps.http,
           fnDefaults: deps.functionDefaults?.http,
           fn: resolved.http,

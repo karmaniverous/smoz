@@ -59,6 +59,7 @@ export type FunctionConfig<
       httpContexts?: readonly HttpContext[];
       method?: MethodKey;
       basePath?: string;
+      /** Response content type (not the request body's). */
       contentType?: string;
       /** Per-function HTTP middleware customization (profile, options, extend, transform, replace). */
       http?: FunctionHttpConfig;
