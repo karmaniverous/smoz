@@ -61,3 +61,16 @@ export const resolveHttpOptions = (
     contentType: (merged.contentType ?? base).toLowerCase(),
   };
 };
+
+/**
+ * The full stack replacement a function uses: its own `http.replace` when the
+ * key is set, else `functionDefaults.http.replace`.
+ *
+ * @param layers - the function's option layers
+ * @returns the replacement, or undefined when the default stack is built
+ */
+export const resolveHttpReplace = ({
+  fnDefaults,
+  fn,
+}: HttpOptionLayers): FunctionHttpConfig['replace'] =>
+  ({ ...fnDefaults, ...fn }).replace;

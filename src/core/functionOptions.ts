@@ -86,8 +86,8 @@ export interface DefineFunctionOptions<
   /** Security contexts to expose. Defaults to `functionDefaults.httpContexts`, else `['public']`. */
   httpContexts?: readonly HttpContext[];
   /**
-   * Response content type: the response's `Content-Type`, and the only type
-   * content negotiation offers (a request whose `Accept` excludes it gets
+   * Response content type: the response's `Content-Type`, and by default the
+   * only type content negotiation offers (a request whose `Accept` excludes it gets
    * 406). It does not describe the request body: to accept file uploads, set
    * `http.options.multipartBodyParser` and leave this unset. A form type here
    * (`multipart/form-data`, `application/x-www-form-urlencoded`) logs a

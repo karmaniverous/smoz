@@ -12,7 +12,11 @@ import {
 import type { ConsoleLogger } from '@/src/types/Loggable';
 
 import { buildDefaultPhases } from './defaultSteps';
-import { type HttpOptionLayers, resolveHttpOptions } from './options';
+import {
+  type HttpOptionLayers,
+  resolveHttpOptions,
+  resolveHttpReplace,
+} from './options';
 import { selectHttpProfile } from './profile';
 import type { ApiMiddleware, FunctionHttpConfig } from './types';
 
@@ -111,11 +115,7 @@ export const computeHttpMiddleware = (
     app,
     fnDefaults,
   } = args;
-  // The function's own keys win over the app-wide default's.
-  const fn: FunctionHttpConfig = {
-    ...(fnDefaults?.replace ? { replace: fnDefaults.replace } : {}),
-    ...args.fn,
-  };
+  const fn: FunctionHttpConfig = args.fn ?? {};
   const profile = selectHttpProfile({ functionName, app, fnDefaults, fn });
   const defaultsExtend = fn.extend ? undefined : fnDefaults?.extend;
   const defaultsTransform = fn.transform ? undefined : fnDefaults?.transform;
@@ -162,8 +162,8 @@ export const computeHttpMiddleware = (
   enforceZod(phases, !!(eventSchema || responseSchema), functionName);
 
   // Layer D: replace (full override)
-  if (fn.replace?.stack) {
-    const rep = fn.replace.stack;
+  const rep = resolveHttpReplace(args)?.stack;
+  if (rep) {
     if (
       typeof rep === 'object' &&
       'before' in (rep as Record<string, unknown>)

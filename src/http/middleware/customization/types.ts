@@ -21,8 +21,8 @@ export type { ApiMiddleware };
 
 export type HttpStackOptions = {
   /**
-   * Response content type (default `application/json`), also the only type
-   * content negotiation offers. Not the request body's type: request parsing
+   * Response content type (default `application/json`), by default also the
+   * only type content negotiation offers. Not the request body's type: request parsing
    * is `jsonBodyParser` and `multipartBodyParser`.
    */
   contentType?: string;

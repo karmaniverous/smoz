@@ -48,7 +48,7 @@ Options resolve in this order, later layers winning:
 
 So a function's explicit `contentType` beats every default and the profile.
 
-`contentType` is the type of the **response**, at every layer. SMOZ sets it as the response's `Content-Type`, and it is the only type content negotiation offers: a request whose `Accept` header excludes it gets **406 Not Acceptable** before your handler runs. It says nothing about the request body, which the body parser options handle (`jsonBodyParser`, `multipartBodyParser`). If a function's content type resolves to `multipart/form-data` or `application/x-www-form-urlencoded`, SMOZ logs a warning when the function is defined, because clients that send `Accept: application/json` would get a 406.
+`contentType` is the type of the **response**, at every layer. SMOZ sets it as the response's `Content-Type`, and by default it is the only type content negotiation offers (`contentNegotiation` options can change that): a request whose `Accept` header excludes it gets **406 Not Acceptable** before your handler runs. It says nothing about the request body, which the body parser options handle (`jsonBodyParser`, `multipartBodyParser`). If a function's content type resolves to `multipart/form-data` or `application/x-www-form-urlencoded`, SMOZ logs a warning when the function is defined, because clients that send `Accept: application/json` would get a 406.
 
 `extend` and `transform` run in the same layer order (`http.defaults`, `functionDefaults.http`, profile, function). With `extend.after`, each layer's steps run after the earlier layers' steps and before `shape`. `functionDefaults.http.extend`, `.transform` and `.replace` apply only to functions that set no value for that key.
 

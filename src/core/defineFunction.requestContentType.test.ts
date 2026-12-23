@@ -3,6 +3,7 @@
 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { FunctionHttpConfig } from '@/src/http/middleware/httpStackCustomization';
 import { at, call, makeApp } from '@/src/test/defineFunctionApp';
 
 const multipart = 'multipart/form-data';
@@ -23,6 +24,7 @@ describe('a form type set as contentType', () => {
     expect(warnings()).toHaveLength(1);
     expect(warnings()[0]).toContain("'functions_rest_logo_patch'");
     expect(warnings()[0]).toContain('406');
+    expect(warnings()[0]).toContain('functionDefaults');
     expect(warnings()[0]).toContain('http.options.multipartBodyParser');
   });
 
@@ -89,6 +91,15 @@ describe('a form type set as contentType', () => {
       functionDefaults: { http: { replace: { stack: {} } } },
     }).defineFunction({ contentType: multipart, callerModuleUrl });
     expect(warnings()).toEqual([]);
+  });
+
+  it("warns when the function's own http.replace unsets the default's", () => {
+    // An app without exactOptionalPropertyTypes can pass an explicit undefined.
+    const http = { replace: undefined } as unknown as FunctionHttpConfig;
+    makeApp({
+      functionDefaults: { http: { replace: { stack: {} } } },
+    }).defineFunction({ contentType: multipart, http, callerModuleUrl });
+    expect(warnings()).toHaveLength(1);
   });
 
   it('stays quiet for a non-HTTP function', () => {
