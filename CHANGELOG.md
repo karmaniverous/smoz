@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.0](https://github.com/karmaniverous/smoz/compare/0.8.0...0.9.0) - 2026-12-23
+
+### 🚀 Features
+
+- Tell a handler whether it runs locally or in Lambda ([ced9833](https://github.com/karmaniverous/smoz/commit/ced9833684c8237790ab4f2231423894cf0e3a00))
+- [**breaking**] Give each function in dev only the variables a deploy assigns to it ([d23cb26](https://github.com/karmaniverous/smoz/commit/d23cb26af229dc9e68721dc1d19a2791b240737f))
+
+### 🐛 Bug Fixes
+
+- *(verify)* Don't let a stale npm cache fail verify:package ([d1c26c8](https://github.com/karmaniverous/smoz/commit/d1c26c8382f352168accb0bb11604e841f9be195))
+- Warn when a form type is set as the response contentType ([ce4bd0f](https://github.com/karmaniverous/smoz/commit/ce4bd0fe2fb50dcddaa96e73194c3ae751e03b06))
+- Share the stack replacement rule and sharpen the contentType warning ([e37841a](https://github.com/karmaniverous/smoz/commit/e37841a577278ad4a19633e6cf96ef860369ff07))
+- Let the built Serverless plugin find the CLI ([983a949](https://github.com/karmaniverous/smoz/commit/983a9497a15545e260163d765d06cf32a15151b7))
+- Keep the inline server up when a function throws a non-error, and pass tsx its tsconfig ([07cabde](https://github.com/karmaniverous/smoz/commit/07cabdef12fa79f5264542d15ddeb0be62dc714d))
+- Resolve literal fallbacks, top-level params and variable maps as Serverless does ([082ab77](https://github.com/karmaniverous/smoz/commit/082ab77232016963b5816767142216b60a4b76ca))
+- Turn off serverless-offline's useInProcess, and cover more AWS SDK variables ([2d86d39](https://github.com/karmaniverous/smoz/commit/2d86d39d698f646bd3078d31b315f019f8e725ea))
+- Resolve variable maps with nesting and fallbacks, and let a null param hide the default ([595c458](https://github.com/karmaniverous/smoz/commit/595c458c66ef3efb0d59d5fc65130174346358c7))
+
+### 💼 Other
+
+- Nr openapi ([9155484](https://github.com/karmaniverous/smoz/commit/9155484c88af6ffb441a2ed1abbb5c72810c6ed8))
+
+### 🚜 Refactor
+
+- Resolve http stack options in one runtime-free module ([57d1252](https://github.com/karmaniverous/smoz/commit/57d12528d65a791e8c4d93a262e792a52d7aaf1e))
+
+### 📚 Documentation
+
+- Describe a function's environment in dev, and add the plugin to new apps ([aeb2b49](https://github.com/karmaniverous/smoz/commit/aeb2b496466aa1aa6e360c86a02ab1e6d99dbe1f))
+
+### 🧪 Testing
+
+- Name a params case for what it checks ([d73794c](https://github.com/karmaniverous/smoz/commit/d73794c44b49c23f06478b70f2063b345f4ee2c8))
+- Cover a serverless.ts without a default export ([fb1518e](https://github.com/karmaniverous/smoz/commit/fb1518e9b2967ab4ad11ca03617437dc9c76b8b1))
+- Wait for the inline server itself to end, not just tsx's CLI ([12899c0](https://github.com/karmaniverous/smoz/commit/12899c054800add5969b614a7eade9d1defbd3cc))
+- Allow 30 seconds for tests that start processes ([3c58ffc](https://github.com/karmaniverous/smoz/commit/3c58ffcc57d1c2c07ced06425fd9dfbaa648dce8))
 ## [0.8.0](https://github.com/karmaniverous/smoz/compare/0.7.1...0.8.0) - 2026-12-22
 
 ### 🚀 Features
