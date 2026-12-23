@@ -5,6 +5,7 @@
  * @module
  */
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import path from 'node:path';
 
 import { resolveTsxCommand } from '@/src/cli/dev/inline';
@@ -45,6 +46,9 @@ export const startServer = async (
       ...env,
     },
   });
+  // Not `exit`: the child is tsx's CLI, which on Windows ends before the server it
+  // runs. The server holds the output pipes until it ends too.
+  const closed = once(child, 'close');
   let out = '';
   let err = '';
   child.stderr.on('data', (d: Buffer) => {
@@ -71,18 +75,14 @@ export const startServer = async (
     url: `http://localhost:${port}`,
     stdout: () => out,
     stderr: () => err,
-    close: () =>
-      new Promise<void>((resolve) => {
-        if (child.exitCode !== null) {
-          resolve();
-          return;
-        }
-        child.once('exit', () => {
-          resolve();
-        });
-        child.kill('SIGTERM');
-        // Safety timeout to avoid hanging in CI
-        setTimeout(resolve, 1500);
-      }),
+    close: async () => {
+      child.kill('SIGTERM');
+      const timer = setTimeout(() => {
+        // Not silently: the server would still hold its folder on Windows.
+        throw new Error('The inline server did not stop');
+      }, 10000);
+      await closed;
+      clearTimeout(timer);
+    },
   };
 };
