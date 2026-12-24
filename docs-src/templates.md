@@ -28,7 +28,7 @@ SMOZ keeps side‑effect registers in `app/generated/`:
 Generate/update:
 
 ```bash
-npx smoz register
+npx --no smoz register
 ```
 
 ### Template register imports (TypeScript)

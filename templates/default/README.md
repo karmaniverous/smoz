@@ -41,7 +41,7 @@ See [Project structure rules](https://github.com/karmaniverous/smoz/blob/main/do
 The CLI scans `app/functions/**` for `lambda.ts`, `openapi.ts`, and optional `serverless.ts` and generates side‑effect registration files under `app/generated/`.
 
 - Build CLI (if packaged locally): `npm run cli:build`
-- Register: `npx smoz register`
+- Register: `npx --no smoz register`
   - Idempotent: rewrites files only when content changes
   - Formats output with this project's Prettier and its config
 

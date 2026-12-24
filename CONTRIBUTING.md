@@ -12,7 +12,7 @@ Quick start:
 ```bash
 npm i
 npm run build               # one-time: builds dist types so editors resolve path aliases
-npx smoz register          # (re)generate side-effect registers
+npx --no smoz register     # (re)generate side-effect registers
 npm run openapi            # build app/generated/openapi.json
 npm run lint:fix
 npm run templates:lint:fix

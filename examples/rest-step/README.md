@@ -16,7 +16,7 @@ Steps
    ```
 2. Add a Step Functions task function:
    ```bash
-   npx smoz add step/greet
+   npx --no smoz add step/greet
    ```
    This creates `app/functions/step/greet/lambda.ts` (with `eventType: 'step'`) and `handler.ts`.
 3. Validate the task input. Step Functions' Lambda integration wraps the state input under `Payload`. In `lambda.ts`:
@@ -36,7 +36,7 @@ Steps
    `event.Payload.name` is typed `string`. Input that fails the schema throws `Invalid event`, which fails the task; the state machine's `Retry` and `Catch` decide what happens next.
 4. Generate registers, then typecheck:
    ```bash
-   npx smoz register
+   npx --no smoz register
    npm run typecheck
    ```
 5. Wire the function into your state machine (for example with `serverless-step-functions`) and package:

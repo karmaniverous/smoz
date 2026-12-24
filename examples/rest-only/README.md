@@ -17,7 +17,7 @@ Steps
    The app already serves `GET /hello` and `GET /openapi`.
 2. Add an endpoint with a path parameter:
    ```bash
-   npx smoz add rest/users/:id/get
+   npx --no smoz add rest/users/:id/get
    ```
    This creates `app/functions/rest/users/[id]/get/{lambda,handler,openapi}.ts`, with `eventType: 'rest'` and `basePath: 'users/{id}'` in `lambda.ts`.
 3. Validate the parameter. In `lambda.ts`:
@@ -29,14 +29,14 @@ Steps
    The handler's `event.pathParameters.id` is then a `string`, typed and at runtime.
 4. Generate registers and OpenAPI, then typecheck:
    ```bash
-   npx smoz register
+   npx --no smoz register
    npm run openapi
    npm run typecheck
    ```
    This writes `app/generated/register.*.ts` and `app/generated/openapi.json`.
 5. Run it locally:
    ```bash
-   npx smoz dev -p 3000
+   npx --no smoz dev -p 3000
    ```
    The inline server prints the routes; try `curl http://localhost:3000/users/42`.
 6. Package with Serverless (no deploy):
@@ -47,5 +47,5 @@ Steps
 
 Troubleshooting
 
-- "module not found" for `app/generated/register.*`: run `npx smoz register`.
+- "module not found" for `app/generated/register.*`: run `npx --no smoz register`.
 - A request answered `400 Invalid event` failed `eventSchema`; a `500 Invalid response` means the handler's result failed `responseSchema`. See [Validation and the handler event](../../docs-src/recipes/validation.md).

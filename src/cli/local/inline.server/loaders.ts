@@ -40,7 +40,7 @@ export const loadRegisters = async (root: string): Promise<void> => {
     }
   }
   console.warn(
-    '[inline] Could not load app/generated/register.functions.*. Run "npx smoz register" before inline dev.',
+    '[inline] Could not load app/generated/register.functions.*. Run "npx --no smoz register" before inline dev.',
   );
 };
 

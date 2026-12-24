@@ -24,7 +24,7 @@ From an empty directory:
 
 ```bash
 npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init
-npx smoz dev -p 3000
+npx --no smoz dev -p 3000
 ```
 
 - The first command scaffolds a new app and installs its dependencies, including a local `smoz` bin and `@karmaniverous/get-dotenv`, which the bin needs.
@@ -34,13 +34,13 @@ npx smoz dev -p 3000
 Prefer `serverless‑offline`?
 
 ```bash
-npx smoz dev -l offline -p 3000
+npx --no smoz dev -l offline -p 3000
 ```
 
 Add your first endpoint (avoid clashing with the template’s hello):
 
 ```bash
-npx smoz add rest/foo/get
+npx --no smoz add rest/foo/get
 ```
 
 ## Quick links

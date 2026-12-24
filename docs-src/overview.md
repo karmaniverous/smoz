@@ -39,7 +39,7 @@ Why this stack?
 1. You register endpoints with `app.defineFunction({ ... })` in small per‑endpoint modules (lambda.ts, handler.ts, optional openapi.ts).
 2. A tiny CLI keeps “register” files up to date:
    ```
-   npx smoz register
+   npx --no smoz register
    ```
 3. Serverless and OpenAPI aggregate from the registry:
    ```ts

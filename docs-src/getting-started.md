@@ -10,7 +10,7 @@ sidebar_position: 2
 
 ```bash
 npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init
-npx smoz dev -p 3000
+npx --no smoz dev -p 3000
 ```
 
 - The first command scaffolds a new app and installs its dependencies, including a local `smoz` bin and `@karmaniverous/get-dotenv`, which the bin needs.
@@ -20,13 +20,13 @@ npx smoz dev -p 3000
 Offline option (serverless‑offline):
 
 ```bash
-npx smoz dev -l offline -p 3000
+npx --no smoz dev -l offline -p 3000
 ```
 
 Add your first endpoint:
 
 ```bash
-npx smoz add rest/foo/get
+npx --no smoz add rest/foo/get
 ```
 
 ## Install
@@ -49,7 +49,7 @@ npm i -D typescript typescript-eslint eslint prettier typedoc
 ## Initialize a new app
 
 ```bash
-npx smoz init --yes
+npx --no smoz init --yes
 ```
 
 This scaffolds:
@@ -68,7 +68,7 @@ Optional defaults (smoz.config.json):
 ## Generate registers and OpenAPI
 
 ```bash
-npx smoz register
+npx --no smoz register
 npm run openapi
 ```
 
@@ -83,7 +83,7 @@ npm run openapi
 Use the dev loop to keep registers/OpenAPI fresh and (optionally) serve HTTP:
 
 ```bash
-npx smoz dev
+npx --no smoz dev
 ```
 
 See the CLI page for flags and inline/offline details. Inline is the default backend for --local; use `--local offline` to run serverless-offline instead.
@@ -148,7 +148,7 @@ fn.openapi({
 Re‑generate:
 
 ```bash
-npx smoz register
+npx --no smoz register
 npm run openapi
 ```
 

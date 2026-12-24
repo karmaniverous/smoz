@@ -22,7 +22,7 @@ npm i -D @karmaniverous/get-dotenv@^8.4.0
 ## 1) Initialize a new app
 
 ```bash
-npx smoz init --yes
+npx --no smoz init --yes
 ```
 
 `init` merges the template's `package.json` into yours (adding `"type": "module"`, scripts and dependencies) and installs the dependencies.
@@ -37,7 +37,7 @@ This scaffolds:
 ## 2) Add your first endpoint
 
 ```bash
-npx smoz add rest/foo/get
+npx --no smoz add rest/foo/get
 ```
 
 This creates:
@@ -66,7 +66,7 @@ export const fn = app.defineFunction({
 ## 3) Register endpoints (side‑effects)
 
 ```bash
-npx smoz register
+npx --no smoz register
 ```
 
 This writes side‑effect files under `app/generated/`:
@@ -88,7 +88,7 @@ This imports `register.openapi.ts`, collects paths via `app.buildAllOpenApiPaths
 Alternative: run a live loop that keeps registers/OpenAPI fresh and serves HTTP:
 
 ```bash
-npx smoz dev --local inline
+npx --no smoz dev --local inline
 ```
 
 Use `--local offline` to drive serverless-offline instead.

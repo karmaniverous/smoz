@@ -18,5 +18,5 @@ npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init --yes
 Notes
 
 - Scaffolded `lambda.ts` files set a literal `eventType`, which types the handler's event. See [Validation and the handler event](../docs-src/recipes/validation.md).
-- `smoz add` accepts native path parameters: `npx smoz add rest/users/:id/get` creates `app/functions/rest/users/[id]/get/*`, writes `basePath: 'users/{id}'`, and adds an OpenAPI parameters entry for `id`.
+- `smoz add` accepts native path parameters: `npx --no smoz add rest/users/:id/get` creates `app/functions/rest/users/[id]/get/*`, writes `basePath: 'users/{id}'`, and adds an OpenAPI parameters entry for `id`.
 - `smoz add` never overwrites a file that exists, so adding an endpoint the template already has (`rest/hello/get`) does nothing.
