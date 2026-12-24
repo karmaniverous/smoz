@@ -5,7 +5,7 @@
 - Every bootstrap command brings @karmaniverous/get-dotenv ^8.4.0, and
   manual installs put this CLI-only peer in devDependencies (get-dotenv
   Decision 36).
-- Every other `npx` command passes `--no`: the bin's name, `smoz`, isn't this
+- Every other `npx smoz` command passes `--no`: the bin's name, `smoz`, isn't this
   package's name on npm, so npx could download a stranger's package.
 - The `init` options listed in docs-src/cli.md are the command's options.
 */
@@ -56,7 +56,7 @@ describe('docs: bootstrap and install commands (#35)', () => {
     '%s never lets npx download a package named `smoz`',
     (rel) => {
       // Without `--`, npx takes an option straight after the name as its own.
-      expect(read(rel)).not.toMatch(/npx smoz\b|npx --no smoz +-/);
+      expect(read(rel)).not.toMatch(/npx +(?:(?:-y|--yes) +)?smoz\b|npx --no smoz +-/);
     },
   );
 
