@@ -57,7 +57,9 @@ describe('loadRegisters', () => {
   it('warns when no register module loads', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     await loadRegisters(projectWith({}));
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/smoz register/));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/npx --no smoz register/),
+    );
   });
 });
 

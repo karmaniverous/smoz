@@ -20,7 +20,7 @@ sidebar_position: 6
 ```bash
 npm i
 npm run build
-npx smoz register
+npx --no smoz register
 npm run openapi
 npm run lint:fix
 npm run templates:lint:fix
@@ -60,7 +60,7 @@ Run every gate listed in [AGENTS.md](https://github.com/karmaniverous/smoz/blob/
 ## Registers and OpenAPI
 
 ```bash
-npx smoz register
+npx --no smoz register
 npm run openapi
 ```
 
@@ -104,7 +104,7 @@ pre-commit:
       script: |
         # If staged changes include app/functions/**/*.{ts,tsx}, refresh registers
         if git diff --cached --name-only | grep -E '^app/functions/.*\.(ts|tsx)$' >/dev/null; then
-          npx smoz register
+          npx --no smoz register
           git add app/generated/register.functions.ts \
                   app/generated/register.openapi.ts \
                   app/generated/register.serverless.ts

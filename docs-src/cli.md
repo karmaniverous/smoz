@@ -10,19 +10,19 @@ sidebar_position: 5
 
 ```bash
 npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init
-npx smoz dev -p 3000
+npx --no smoz dev -p 3000
 ```
 
 - The first command scaffolds a new app and installs dependencies (including a local `smoz` bin).
 - The second command starts the inline local backend; open http://localhost:3000/openapi
-- Prefer serverless‑offline? Use `-l offline`: `npx smoz dev -l offline -p 3000`
+- Prefer serverless‑offline? Use `-l offline`: `npx --no smoz dev -l offline -p 3000`
 
 This mirrors the README quickstart for the fastest path to “it runs.”
 
 ## Signature
 
 ```bash
-npx smoz -h
+npx --no -- smoz -h
 ```
 
 Prints smoz's version and description, the root options and the commands. `smoz <command> -h` prints a command's help.
@@ -30,7 +30,7 @@ Prints smoz's version and description, the root options and the commands. `smoz 
 Print the CLI version:
 
 ```bash
-npx smoz -V
+npx --no -- smoz -V
 ```
 
 `-v` is not the version: it is get-dotenv's `-v, --vars` root option (extra variables, `KEY1=VAL1 KEY2=VAL2`).
@@ -38,10 +38,10 @@ npx smoz -V
 ## init
 
 ```bash
-npx smoz init --yes
+npx --no smoz init --yes
 ```
 
-`npx smoz` runs the `smoz` bin installed in your project (with `@karmaniverous/get-dotenv` ^8.4.0, which the CLI needs). First‑time npx note: in an empty directory, run `npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init` instead — it uses the published packages and installs the template's dependencies (get-dotenv included), so subsequent `npx smoz …` commands run from your local bin.
+`npx --no smoz` runs the `smoz` bin installed in your project (with `@karmaniverous/get-dotenv` ^8.4.0, which the CLI needs). `--no` stops npx from downloading a package when the bin isn't installed: the name `smoz` on npm doesn't belong to this package, which is `@karmaniverous/smoz`. When an option comes straight after `smoz`, write `npx --no -- smoz -h`, or npx may take the option as its own. First‑time npx note: in an empty directory, run `npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init` instead — it uses the published packages and installs the template's dependencies (get-dotenv included), so subsequent `npx --no smoz …` commands run from your local bin.
 
 Scaffolds a new app:
 
@@ -62,7 +62,7 @@ Dependencies are installed by default, with the package manager detected from th
 ## register
 
 ```bash
-npx smoz register
+npx --no smoz register
 ```
 
 Scans `app/functions/**` for:
@@ -76,9 +76,9 @@ One‑shot, idempotent, POSIX‑sorted, formatted with the project's own Prettie
 ## add
 
 ```bash
-npx smoz add rest/foo/get
-npx smoz add step/activecampaign/contacts/getContact
-npx smoz add rest/users/:id/get
+npx --no smoz add rest/foo/get
+npx --no smoz add step/activecampaign/contacts/getContact
+npx --no smoz add rest/users/:id/get
 ```
 
 Scaffold:
@@ -133,7 +133,7 @@ Portability
 ## openapi
 
 ```bash
-npx smoz openapi
+npx --no smoz openapi
 ```
 
 One-shot: runs `app/config/openapi.ts` with tsx to write `app/generated/openapi.json`, then formats that file with Prettier. tsx and Prettier must be installed for the project (as dev dependencies). They are found the way Node resolves packages: the nearest copy wins, searching the project's own `node_modules` first, then each parent directory's. So in an npm workspaces monorepo a service in `packages/service` uses the copies npm hoisted to the repo root, unless it installs its own. Prettier must be installed in the project or a parent directory: a global install (including one reached through `NODE_PATH`) isn't used.
@@ -141,7 +141,7 @@ One-shot: runs `app/config/openapi.ts` with tsx to write `app/generated/openapi.
 ## dev
 
 ```bash
-npx smoz dev
+npx --no smoz dev
 ```
 
 Long‑running dev loop that watches source files and runs, in order. Inline is the default local backend; use `--local offline` to run serverless-offline.

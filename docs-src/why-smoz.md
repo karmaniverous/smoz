@@ -56,7 +56,7 @@ SMOZ is a tiny, pragmatic toolkit that favors explicit design over magic:
     - `handler.ts` (business logic)
     - `openapi.ts` (operation metadata)
 - Aggregation without magic:
-  - `npx smoz register` writes side‑effect registers (imports your endpoint
+  - `npx --no smoz register` writes side‑effect registers (imports your endpoint
     modules).
   - `npm run openapi` builds `app/generated/openapi.json`.
   - `npm run package` lets Serverless package using the registry’s outputs.
@@ -94,7 +94,7 @@ export const handler = fn.handler(async () => ({ ok: true }));
 
 ```bash
 npx -p @karmaniverous/get-dotenv@^8.4.0 -p @karmaniverous/smoz smoz init
-npx smoz dev -p 3000
+npx --no smoz dev -p 3000
 ```
 
 - Inline local backend prints routes and serves `/openapi`. Prefer

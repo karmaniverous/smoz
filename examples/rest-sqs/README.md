@@ -16,7 +16,7 @@ Steps
    ```
 2. Add an SQS function:
    ```bash
-   npx smoz add sqs/tick
+   npx --no smoz add sqs/tick
    ```
    This creates `app/functions/sqs/tick/lambda.ts` (with `eventType: 'sqs'`) and `handler.ts`. The handler's event is typed as `SQSEvent`.
 3. Validate what the handler relies on. In `lambda.ts`:
@@ -40,7 +40,7 @@ Steps
 
 5. Generate registers and OpenAPI, then typecheck:
    ```bash
-   npx smoz register
+   npx --no smoz register
    npm run openapi
    npm run typecheck
    ```
@@ -58,4 +58,4 @@ Notes
 
 Troubleshooting
 
-- "module not found" for `app/generated/register.*`: run `npx smoz register`.
+- "module not found" for `app/generated/register.*`: run `npx --no smoz register`.

@@ -14,7 +14,7 @@ Symptoms:
 Fix:
 
 ```bash
-npx smoz register
+npx --no smoz register
 ```
 
 Tip: Commit the generated `register.*.ts` to keep typecheck stable. The Serverless plugin (exported as `@karmaniverous/smoz/serverless-plugin`) runs `smoz register` before package/deploy. New apps have it in `serverless.ts`.
@@ -43,7 +43,7 @@ See [Function environment](../cli.md#function-environment).
 
 ## `Could not load credentials from any providers` in `smoz dev`
 
-Run `npx smoz dev --verbose` and read the `[dev] aws:` line. Usually the profile isn't set (`AWS_LOCAL_PROFILE` in your dotenv files) or its SSO session expired (`aws sso login --profile <name>`). See [AWS session](../cli.md#aws-session).
+Run `npx --no smoz dev --verbose` and read the `[dev] aws:` line. Usually the profile isn't set (`AWS_LOCAL_PROFILE` in your dotenv files) or its SSO session expired (`aws sso login --profile <name>`). See [AWS session](../cli.md#aws-session).
 
 ## `cannot derive eventType` at cold start
 
@@ -73,7 +73,7 @@ Cause and fix:
 
 ## serverless‑offline loops or stale artifacts
 
-- Ensure registers are fresh (`npx smoz register`).
+- Ensure registers are fresh (`npx --no smoz register`).
 - Clear caches/build output if necessary:
 
 ```bash
