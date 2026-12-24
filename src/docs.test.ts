@@ -56,7 +56,9 @@ describe('docs: bootstrap and install commands (#35)', () => {
     '%s never lets npx download a package named `smoz`',
     (rel) => {
       // Without `--`, npx takes an option straight after the name as its own.
-      expect(read(rel)).not.toMatch(/npx +(?:(?:-y|--yes) +)?smoz\b|npx --no smoz +-/);
+      expect(read(rel)).not.toMatch(
+        /npx +(?:(?:-y|--yes) +)?smoz\b|npx --no smoz +-/,
+      );
     },
   );
 
